@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { FolderInput } from "./FolderInput";
-import { htmlToText } from "./htmlToText";
-import { markdownToHtml } from "./markdownToHtml";
+import { FolderInput } from "../folder/FolderInput";
+import { htmlToText } from "../search/htmlToText";
+import { markdownToHtml } from "../markdown/markdownToHtml";
 import { Preview } from "./Preview";
-import { searchDocs } from "./searchDocs";
+import { searchDocs } from "../search/searchDocs";
 
 type DocMeta = {
   path: string;

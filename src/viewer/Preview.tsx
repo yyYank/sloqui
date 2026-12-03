@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { isMarp, markdownToSlides } from "./markdownToSlides";
+import { isMarp, markdownToSlides } from "../slides/markdownToSlides";
 
 type Props = {
   path: string;
