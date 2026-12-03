@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FolderInput } from "../folder/FolderInput";
 import { type Doc, type DocMeta, loadDocs } from "../folder/loadDocs";
 import { type Comment, CommentPanel, type PickedLine } from "../prompt/CommentPanel";
+import { initialPath } from "./initialPath";
 import { Panes } from "./Panes";
 import { Preview } from "./Preview";
 import { searchDocs } from "../search/searchDocs";
@@ -97,7 +98,12 @@ export function Viewer() {
     setFolder(body.folder);
     const loaded = await loadDocs(body.docs);
     setDocs(loaded);
-    setSelectedPath((current) => (loaded.some((doc) => doc.path === current) ? current : (loaded[0]?.path ?? null)));
+    const paths = loaded.map((doc) => doc.path);
+    setSelectedPath((current) => initialPath(location.search, paths, current));
+    // ?path= は開いたときの 1 回だけ使う。フォルダを替えたときに前の指定が効かないよう、URL から消す
+    if (location.search) {
+      history.replaceState(null, "", location.pathname);
+    }
   }
 
   // 画面を読み込み直しても、前に選んだフォルダを開く

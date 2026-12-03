@@ -691,3 +691,11 @@ textarea {
   color: var(--accent);
   font-size: 12px;
 }
+
+.analysis .group-paths a {
+  color: var(--text);
+}
+
+.analysis .group-paths a:hover {
+  color: var(--accent);
+}

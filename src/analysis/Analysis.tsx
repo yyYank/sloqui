@@ -61,7 +61,11 @@ export function Analysis() {
                 </p>
                 <ul className="group-paths">
                   {group.paths.map((path) => (
-                    <li key={path}>{path}</li>
+                    <li key={path}>
+                      <a href={`/?path=${encodeURIComponent(path)}`} target="_blank" rel="noopener">
+                        {path}
+                      </a>
+                    </li>
                   ))}
                 </ul>
               </li>
