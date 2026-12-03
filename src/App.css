@@ -3,6 +3,7 @@
 :root {
   --bg: #f4f3fb;
   --surface: #ffffff;
+  --surface-alt: #f3f2fb;
   --border: #e8e7f3;
   --text: #1c1b29;
   --text-muted: #6b6a80;
@@ -17,6 +18,7 @@
   :root {
     --bg: #15141f;
     --surface: #1d1c2a;
+    --surface-alt: #262538;
     --border: #2e2c42;
     --text: #ecebf5;
     --text-muted: #9d9bb4;
@@ -435,10 +437,6 @@ body.resizing iframe {
   cursor: pointer;
 }
 
-.session-candidates button:hover {
-  background: var(--accent-soft);
-}
-
 .session-candidates .hint {
   font-size: 12px;
   white-space: nowrap;
@@ -538,4 +536,70 @@ body.resizing iframe {
 .ask-button {
   border-color: var(--accent-border);
   color: var(--accent);
+}
+
+/* ===== hover・focus・押せない状態 ===== */
+/* reloqui と同じく、押せるものは hover とキーボードで選んだときに淡い背景を付ける */
+.file-list button:hover,
+.file-list button:focus-visible,
+.folder-input .candidates button:hover,
+.folder-input .candidates button:focus-visible,
+.session-candidates button:hover,
+.session-candidates button:focus-visible,
+.preview-toolbar button:hover,
+.preview-toolbar button:focus-visible,
+.comment-actions button:hover,
+.comment-actions button:focus-visible,
+.thread-reply button:hover,
+.thread-reply button:focus-visible,
+.session-current button:hover,
+.session-current button:focus-visible,
+.pane-header button:hover,
+.pane-header button:focus-visible,
+.pane-collapsed:hover,
+.pane-collapsed:focus-visible,
+.comment-target button:hover,
+.comment-target button:focus-visible {
+  background: var(--surface-alt);
+  outline: none;
+}
+
+/* 選んでいるものは、hover しても選んでいる色のまま */
+.file-list button.active:hover,
+.preview-toolbar button.active:hover {
+  background: var(--accent-soft);
+}
+
+.ask-button:hover,
+.ask-button:focus-visible {
+  background: var(--accent-soft);
+  outline: none;
+}
+
+.pane-header button:hover,
+.pane-collapsed:hover,
+.comment-target button:hover {
+  color: var(--text);
+}
+
+button:disabled,
+button:disabled:hover {
+  background: none;
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+input:focus,
+textarea:focus {
+  border-color: var(--accent-border);
+  outline: none;
+}
+
+button,
+input,
+textarea {
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
 }
