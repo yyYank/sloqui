@@ -1,3 +1,4 @@
+import { PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { type PointerEvent, type ReactNode, useEffect, useState } from "react";
 import { clampWidth, type PaneLayout, parseLayout } from "./paneLayout";
 
@@ -68,7 +69,7 @@ export function Panes({ left, center, right }: Props) {
           <div className="pane-header">
             <span>ファイル</span>
             <button type="button" onClick={() => setOpen("left", false)} title="ファイル一覧を畳む">
-              «
+              <PanelLeftClose size={16} />
             </button>
           </div>
           <div className="pane-body">{left}</div>
@@ -81,7 +82,7 @@ export function Panes({ left, center, right }: Props) {
           onClick={() => setOpen("left", true)}
           title="ファイル一覧を開く"
         >
-          »
+          <PanelLeftOpen size={16} />
         </button>
       )}
       <div className="pane pane-center">{center}</div>
@@ -90,7 +91,7 @@ export function Panes({ left, center, right }: Props) {
           <div className="pane-resizer" onPointerDown={(e) => startResize("right", e)} />
           <div className="pane-header">
             <button type="button" onClick={() => setOpen("right", false)} title="コメント欄を畳む">
-              »
+              <PanelRightClose size={16} />
             </button>
             <span>コメント</span>
           </div>
@@ -103,7 +104,7 @@ export function Panes({ left, center, right }: Props) {
           onClick={() => setOpen("right", true)}
           title="コメント欄を開く"
         >
-          «
+          <PanelRightOpen size={16} />
         </button>
       )}
     </div>

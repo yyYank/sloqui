@@ -1,3 +1,4 @@
+import { Check, Copy, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { SlopperThread, type Thread } from "../slopper/SlopperThread";
 import { buildPrompt, type LineComment } from "./buildPrompt";
@@ -94,7 +95,7 @@ export function CommentPanel({ picked, comments, onAdd, onCancel, onRemove, onCl
                 <div className="comment-target">
                   {lineLabel(c)}
                   <button type="button" onClick={() => onRemove(c.id)} title="消す">
-                    ×
+                    <X size={14} />
                   </button>
                 </div>
                 <p>{c.body}</p>
@@ -104,9 +105,11 @@ export function CommentPanel({ picked, comments, onAdd, onCancel, onRemove, onCl
           </ul>
           <div className="comment-actions">
             <button type="button" onClick={copy}>
+              {copied ? <Check size={14} /> : <Copy size={14} />}
               {copied ? "コピーしました" : "プロンプトをコピー"}
             </button>
             <button type="button" onClick={onClear}>
+              <Trash2 size={14} />
               全部消す
             </button>
           </div>

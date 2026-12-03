@@ -1,20 +1,29 @@
+/* ===== Theme tokens ===== */
+/* 色と名前は兄弟ツールの reloqui にそろえる。真ん中の表示が主役なので、影やグラデーションは使わず平らにする */
 :root {
-  --bg: #fafaf9;
-  --text: #1c1917;
-  --text-muted: #57534e;
-  --border: #e7e5e4;
-  --accent: #2563eb;
-  --accent-soft: #e0e7ff;
+  --bg: #f4f3fb;
+  --surface: #ffffff;
+  --border: #e8e7f3;
+  --text: #1c1b29;
+  --text-muted: #6b6a80;
+  --accent: #6c5ce7;
+  --accent-soft: #ebe8fd;
+  --accent-border: #c9c2f7;
+  --error: #c2364c;
+  --radius-sm: 6px;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #1c1917;
-    --text: #f5f5f4;
-    --text-muted: #a8a29e;
-    --border: #44403c;
-    --accent: #60a5fa;
-    --accent-soft: #1e3a8a;
+    --bg: #15141f;
+    --surface: #1d1c2a;
+    --border: #2e2c42;
+    --text: #ecebf5;
+    --text-muted: #9d9bb4;
+    --accent: #a29bfe;
+    --accent-soft: #2c2850;
+    --accent-border: #4a4380;
+    --error: #f07a8c;
   }
 }
 
@@ -27,9 +36,9 @@ body {
   background: var(--bg);
   color: var(--text);
   font:
-    14px / 1.6 -apple-system,
-    "Hiragino Sans",
+    14px / 1.6 "Hiragino Sans",
     "Noto Sans JP",
+    system-ui,
     sans-serif;
 }
 
@@ -48,10 +57,12 @@ body {
 
 .pane-left {
   border-right: 1px solid var(--border);
+  background: var(--surface);
 }
 
 .pane-right {
   border-left: 1px solid var(--border);
+  background: var(--surface);
 }
 
 .pane-body {
@@ -73,6 +84,9 @@ body {
 
 .pane-header button,
 .pane-collapsed {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: none;
   background: none;
   color: var(--text-muted);
@@ -82,9 +96,11 @@ body {
 }
 
 .pane-collapsed {
-  width: 28px;
+  width: 32px;
   height: 100vh;
   padding: 8px 0;
+  align-items: flex-start;
+  background: var(--surface);
   border-right: 1px solid var(--border);
   border-left: 1px solid var(--border);
   vertical-align: top;
@@ -136,7 +152,7 @@ body.resizing iframe {
   width: 100%;
   padding: 4px 8px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: none;
   color: inherit;
   font: inherit;
@@ -147,6 +163,7 @@ body.resizing iframe {
 
 .file-list button.active {
   background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .hint {
@@ -163,7 +180,7 @@ body.resizing iframe {
   width: 100%;
   padding: 4px 8px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: none;
   color: inherit;
   font: inherit;
@@ -223,7 +240,7 @@ body.resizing iframe {
   width: 100%;
   padding: 4px 8px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: none;
   color: inherit;
   font:
@@ -239,7 +256,7 @@ body.resizing iframe {
   max-height: 240px;
   overflow-y: auto;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
 }
 
@@ -250,7 +267,7 @@ body.resizing iframe {
 }
 
 .error {
-  color: #dc2626;
+  color: var(--error);
 }
 
 .preview-pane {
@@ -276,7 +293,7 @@ body.resizing iframe {
 .preview-toolbar button {
   padding: 2px 10px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: none;
   color: inherit;
   font: inherit;
@@ -284,7 +301,9 @@ body.resizing iframe {
 }
 
 .preview-toolbar button.active {
+  border-color: var(--accent-border);
   background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .comment-panel {
@@ -320,7 +339,7 @@ body.resizing iframe {
   width: 100%;
   padding: 4px 8px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: none;
   color: inherit;
   font: inherit;
@@ -335,7 +354,7 @@ body.resizing iframe {
 .comment-actions button {
   padding: 2px 10px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: none;
   color: inherit;
   font: inherit;
@@ -360,7 +379,7 @@ body.resizing iframe {
 
 .prompt-preview {
   padding: 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--accent-soft);
   font-size: 12px;
   white-space: pre-wrap;
@@ -387,7 +406,7 @@ body.resizing iframe {
   margin-left: auto;
   padding: 0 8px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: none;
   color: inherit;
   font: inherit;
@@ -408,7 +427,7 @@ body.resizing iframe {
   width: 100%;
   padding: 4px 6px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: none;
   color: inherit;
   font: inherit;
@@ -441,7 +460,7 @@ body.resizing iframe {
 .thread-message {
   margin: 4px 0;
   padding: 4px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   white-space: pre-wrap;
 }
 
@@ -489,7 +508,7 @@ body.resizing iframe {
   flex: 1;
   padding: 4px 8px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: none;
   color: inherit;
   font: inherit;
@@ -499,9 +518,24 @@ body.resizing iframe {
 .ask-button {
   padding: 2px 10px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: none;
   color: inherit;
   font: inherit;
   cursor: pointer;
+}
+
+/* アイコン付きのボタンは、アイコンと文字を横に並べる */
+.comment-actions button,
+.thread-reply button,
+.ask-button,
+.comment-target button {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.ask-button {
+  border-color: var(--accent-border);
+  color: var(--accent);
 }

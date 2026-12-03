@@ -1,3 +1,4 @@
+import { MessageCircleQuestion, Send } from "lucide-react";
 import { useState } from "react";
 import { renderMarkdown } from "../markdown/markdownToHtml";
 
@@ -64,11 +65,13 @@ export function SlopperThread({ thread, onAsk }: Props) {
               }}
             />
             <button type="button" onClick={send} disabled={!followUp.trim()}>
+              <Send size={14} />
               送る
             </button>
           </div>
         ) : (
           <button type="button" className="ask-button" onClick={() => onAsk()}>
+            <MessageCircleQuestion size={14} />
             Slopper に聞く
           </button>
         ))}
