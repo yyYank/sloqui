@@ -2,11 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FolderInput } from "../folder/FolderInput";
 import { htmlToText } from "../search/htmlToText";
 import { markdownToHtml } from "../markdown/markdownToHtml";
-import { buildPrompt } from "../prompt/buildPrompt";
 import { type Comment, CommentPanel, type PickedLine } from "../prompt/CommentPanel";
 import { Panes } from "./Panes";
 import { Preview } from "./Preview";
 import { searchDocs } from "../search/searchDocs";
+import { buildAskPrompt } from "../slopper/askPrompt";
 import { SlopperPicker } from "../slopper/SlopperPicker";
 
 type DocMeta = {
@@ -86,7 +86,7 @@ export function Viewer() {
     setComments((current) => current.map((c) => (c.id === id ? { ...c, thread: update(c.thread) } : c)));
   }
 
-  // 最初はコメントを path:行番号 付きで送り、続きはそのまま送る（相手のセッションが前の話を覚えている）
+  // 最初はコメントを path:行番号 と今の中身の引用付きで送り、続きはそのまま送る（相手のセッションが前の話を覚えている）
   async function askSlopper(id: number, followUp?: string) {
     const comment = comments.find((c) => c.id === id);
     if (!comment) {
@@ -94,7 +94,10 @@ export function Viewer() {
     }
     const prompt =
       followUp ??
-      buildPrompt([{ path: comment.absolutePath, line: comment.line, endLine: comment.endLine, body: comment.body }]);
+      buildAskPrompt(
+        { path: comment.absolutePath, line: comment.line, endLine: comment.endLine, body: comment.body },
+        docs.find((d) => d.absolutePath === comment.absolutePath)?.source ?? "",
+      );
     updateThread(id, (t) => ({
       messages: [...t.messages, { from: "you", text: followUp ?? comment.body }],
       pending: true,
