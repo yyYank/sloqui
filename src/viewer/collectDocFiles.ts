@@ -17,20 +17,20 @@ export type DirectoryEntryLike = {
 
 export type EntryLike = FileEntryLike | DirectoryEntryLike;
 
-export type HtmlFile = {
+export type DocFile = {
   path: string;
   file: File;
 };
 
-export async function collectHtmlFiles(entries: EntryLike[]): Promise<HtmlFile[]> {
-  const files: HtmlFile[] = [];
+export async function collectDocFiles(entries: EntryLike[]): Promise<DocFile[]> {
+  const files: DocFile[] = [];
   for (const entry of entries) {
     files.push(...(await walk(entry)));
   }
   return files.sort((a, b) => a.path.localeCompare(b.path));
 }
 
-async function walk(entry: EntryLike): Promise<HtmlFile[]> {
+async function walk(entry: EntryLike): Promise<DocFile[]> {
   if (entry.isFile) {
     if (!/\.html?$/i.test(entry.fullPath)) {
       return [];
@@ -38,7 +38,7 @@ async function walk(entry: EntryLike): Promise<HtmlFile[]> {
     const file = await new Promise<File>((resolve, reject) => entry.file(resolve, reject));
     return [{ path: entry.fullPath.replace(/^\//, ""), file }];
   }
-  const files: HtmlFile[] = [];
+  const files: DocFile[] = [];
   for (const child of await readAllEntries(entry)) {
     files.push(...(await walk(child)));
   }

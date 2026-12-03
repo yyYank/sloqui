@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectHtmlFiles, type DirectoryEntryLike, type EntryLike, type FileEntryLike } from "./collectHtmlFiles";
+import { collectDocFiles, type DirectoryEntryLike, type EntryLike, type FileEntryLike } from "./collectDocFiles";
 
 function fileEntry(fullPath: string): FileEntryLike {
   return {
@@ -29,7 +29,7 @@ function dirEntry(fullPath: string, children: EntryLike[], batchSize = 100): Dir
   };
 }
 
-describe("collectHtmlFiles", () => {
+describe("collectDocFiles", () => {
   // フォルダの中を下の階層までたどり、HTML だけをパス順に集める
   it("入れ子のフォルダから HTML だけをパス順に集める", async () => {
     const root = dirEntry("/work", [
@@ -39,14 +39,14 @@ describe("collectHtmlFiles", () => {
       fileEntry("/work/a.html"),
     ]);
 
-    const files = await collectHtmlFiles([root]);
+    const files = await collectDocFiles([root]);
 
     expect(files.map((f) => f.path)).toEqual(["work/2026-12-02/event.HTM", "work/a.html", "work/b.html"]);
   });
 
   // フォルダでなくファイルを直接ドロップしても読める
   it("直接ドロップされた HTML ファイルも集める", async () => {
-    const files = await collectHtmlFiles([fileEntry("/single.html"), fileEntry("/note.md")]);
+    const files = await collectDocFiles([fileEntry("/single.html"), fileEntry("/note.md")]);
 
     expect(files.map((f) => f.path)).toEqual(["single.html"]);
   });
@@ -55,7 +55,7 @@ describe("collectHtmlFiles", () => {
   it("readEntries が分けて返しても全部を集める", async () => {
     const children = Array.from({ length: 5 }, (_, i) => fileEntry(`/many/${i}.html`));
 
-    const files = await collectHtmlFiles([dirEntry("/many", children, 2)]);
+    const files = await collectDocFiles([dirEntry("/many", children, 2)]);
 
     expect(files).toHaveLength(5);
   });

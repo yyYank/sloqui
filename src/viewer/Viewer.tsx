@@ -1,5 +1,5 @@
 import { type DragEvent, useMemo, useState } from "react";
-import { collectHtmlFiles, type EntryLike } from "./collectHtmlFiles";
+import { collectDocFiles, type EntryLike } from "./collectDocFiles";
 import { htmlToText } from "./htmlToText";
 import { searchDocs } from "./searchDocs";
 
@@ -29,7 +29,7 @@ export function Viewer() {
     const entries = Array.from(e.dataTransfer.items)
       .map((item) => item.webkitGetAsEntry())
       .filter((entry) => entry !== null) as unknown as EntryLike[];
-    const files = await collectHtmlFiles(entries);
+    const files = await collectDocFiles(entries);
     // キーワード検索ですぐ絞り込めるよう、ドロップした時点で全ファイルを読んでおく
     const loaded = await Promise.all(
       files.map(async (file) => {
