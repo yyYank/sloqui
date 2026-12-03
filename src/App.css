@@ -39,11 +39,6 @@ body {
   height: 100vh;
 }
 
-.viewer.dragging {
-  outline: 3px dashed var(--accent);
-  outline-offset: -3px;
-}
-
 .file-list {
   overflow-y: auto;
   border-right: 1px solid var(--line);
@@ -136,4 +131,43 @@ body {
 
 .preview.empty {
   background: none;
+}
+
+.folder-input {
+  position: relative;
+  margin-bottom: 8px;
+}
+
+.folder-input input {
+  width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font:
+    13px ui-monospace,
+    monospace;
+}
+
+.folder-input .candidates {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  left: 0;
+  max-height: 240px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+}
+
+.folder-input .candidates button {
+  font:
+    13px ui-monospace,
+    monospace;
+}
+
+.error {
+  color: #dc2626;
 }

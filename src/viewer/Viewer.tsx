@@ -1,62 +1,86 @@
-import { type DragEvent, useMemo, useState } from "react";
-import { collectDocFiles, type EntryLike } from "./collectDocFiles";
+import { useEffect, useMemo, useState } from "react";
+import { FolderInput } from "./FolderInput";
 import { htmlToText } from "./htmlToText";
 import { markdownToHtml } from "./markdownToHtml";
 import { searchDocs } from "./searchDocs";
 
-type Doc = {
+type DocMeta = {
   path: string;
+  relativePath: string;
+};
+
+type Doc = {
+  // 一覧と検索で使う、フォルダからの相対 path
+  path: string;
+  // プロンプトで AI に場所を伝えるための絶対 path
+  absolutePath: string;
+  source: string;
   html: string;
   text: string;
 };
 
+type FolderResponse = { folder: string | null; docs: DocMeta[]; error?: string };
+
 // 1 ファイルに出すヒット行の上限。多すぎると一覧が読めなくなる
 const MAX_HITS_SHOWN = 5;
 
+// キーワード検索ですぐ絞り込めるよう、フォルダを選んだ時点で全ファイルを読んでおく
+async function loadDocs(metas: DocMeta[]): Promise<Doc[]> {
+  return Promise.all(
+    metas.map(async (meta) => {
+      const res = await fetch(`/api/file?path=${encodeURIComponent(meta.path)}`);
+      const source = await res.text();
+      // Markdown も HTML にして、HTML と同じ iframe・同じ検索で扱う
+      const html = /\.md$/i.test(meta.path) ? markdownToHtml(source) : source;
+      return { path: meta.relativePath, absolutePath: meta.path, source, html, text: htmlToText(html) };
+    }),
+  );
+}
+
 export function Viewer() {
+  const [folder, setFolder] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [docs, setDocs] = useState<Doc[]>([]);
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
-  const [dragging, setDragging] = useState(false);
   const [pathQuery, setPathQuery] = useState("");
   const [keyword, setKeyword] = useState("");
 
   const results = useMemo(() => searchDocs(docs, { path: pathQuery, keyword }), [docs, pathQuery, keyword]);
   const selected = docs.find((doc) => doc.path === selectedPath);
 
-  async function handleDrop(e: DragEvent) {
-    e.preventDefault();
-    setDragging(false);
-    // dataTransfer の中身はイベントが終わると読めなくなるので、await より前に取り出す
-    const entries = Array.from(e.dataTransfer.items)
-      .map((item) => item.webkitGetAsEntry())
-      .filter((entry) => entry !== null) as unknown as EntryLike[];
-    const files = await collectDocFiles(entries);
-    // キーワード検索ですぐ絞り込めるよう、ドロップした時点で全ファイルを読んでおく
-    const loaded = await Promise.all(
-      files.map(async (file) => {
-        const source = await file.file.text();
-        // Markdown も HTML にして、HTML と同じ iframe・同じ検索で扱う
-        const html = /\.md$/i.test(file.path) ? markdownToHtml(source) : source;
-        return { path: file.path, html, text: htmlToText(html) };
-      }),
-    );
+  async function show(res: Response) {
+    const body: FolderResponse = await res.json();
+    if (!res.ok) {
+      setError(body.error ?? "フォルダを読めませんでした");
+      return;
+    }
+    setError(null);
+    setFolder(body.folder);
+    const loaded = await loadDocs(body.docs);
     setDocs(loaded);
-    setSelectedPath(loaded[0]?.path ?? null);
+    setSelectedPath((current) => (loaded.some((doc) => doc.path === current) ? current : (loaded[0]?.path ?? null)));
+  }
+
+  // 画面を読み込み直しても、前に選んだフォルダを開く
+  useEffect(() => {
+    void fetch("/api/folder").then(show);
+  }, []);
+
+  function openFolder(path: string) {
+    void fetch("/api/folder", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path }),
+    }).then(show);
   }
 
   return (
-    <div
-      className={`viewer${dragging ? " dragging" : ""}`}
-      onDragOver={(e) => {
-        e.preventDefault();
-        setDragging(true);
-      }}
-      onDragLeave={() => setDragging(false)}
-      onDrop={handleDrop}
-    >
+    <div className="viewer">
       <nav className="file-list">
+        <FolderInput folder={folder} onSubmit={openFolder} />
+        {error && <p className="error">{error}</p>}
         {docs.length === 0 ? (
-          <p className="hint">HTML や Markdown の入ったフォルダをドロップしてください</p>
+          <p className="hint">HTML や Markdown の入ったフォルダの path を入れて Enter を押してください</p>
         ) : (
           <>
             <div className="search">
