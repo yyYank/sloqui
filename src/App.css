@@ -1,20 +1,20 @@
 :root {
   --bg: #fafaf9;
-  --fg: #1c1917;
-  --muted: #57534e;
-  --line: #e7e5e4;
+  --text: #1c1917;
+  --text-muted: #57534e;
+  --border: #e7e5e4;
   --accent: #2563eb;
-  --active: #e0e7ff;
+  --accent-soft: #e0e7ff;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #1c1917;
-    --fg: #f5f5f4;
-    --muted: #a8a29e;
-    --line: #44403c;
+    --text: #f5f5f4;
+    --text-muted: #a8a29e;
+    --border: #44403c;
     --accent: #60a5fa;
-    --active: #1e3a8a;
+    --accent-soft: #1e3a8a;
   }
 }
 
@@ -25,7 +25,7 @@
 body {
   margin: 0;
   background: var(--bg);
-  color: var(--fg);
+  color: var(--text);
   font:
     14px / 1.6 -apple-system,
     "Hiragino Sans",
@@ -47,11 +47,11 @@ body {
 }
 
 .pane-left {
-  border-right: 1px solid var(--line);
+  border-right: 1px solid var(--border);
 }
 
 .pane-right {
-  border-left: 1px solid var(--line);
+  border-left: 1px solid var(--border);
 }
 
 .pane-body {
@@ -66,8 +66,8 @@ body {
   align-items: center;
   justify-content: space-between;
   padding: 4px 8px;
-  border-bottom: 1px solid var(--line);
-  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
   font-size: 12px;
 }
 
@@ -75,7 +75,7 @@ body {
 .pane-collapsed {
   border: none;
   background: none;
-  color: var(--muted);
+  color: var(--text-muted);
   font-size: 16px;
   line-height: 1;
   cursor: pointer;
@@ -85,8 +85,8 @@ body {
   width: 28px;
   height: 100vh;
   padding: 8px 0;
-  border-right: 1px solid var(--line);
-  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--border);
+  border-left: 1px solid var(--border);
   vertical-align: top;
 }
 
@@ -146,11 +146,11 @@ body.resizing iframe {
 }
 
 .file-list button.active {
-  background: var(--active);
+  background: var(--accent-soft);
 }
 
 .hint {
-  color: var(--muted);
+  color: var(--text-muted);
 }
 
 .search {
@@ -162,7 +162,7 @@ body.resizing iframe {
 .search input {
   width: 100%;
   padding: 4px 8px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 4px;
   background: none;
   color: inherit;
@@ -186,7 +186,7 @@ body.resizing iframe {
 .file-list .hits {
   margin: 0 0 6px 8px;
   font-size: 12px;
-  color: var(--muted);
+  color: var(--text-muted);
 }
 
 .hits li {
@@ -222,7 +222,7 @@ body.resizing iframe {
 .folder-input input {
   width: 100%;
   padding: 4px 8px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 4px;
   background: none;
   color: inherit;
@@ -238,7 +238,7 @@ body.resizing iframe {
   left: 0;
   max-height: 240px;
   overflow-y: auto;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 4px;
   background: var(--bg);
 }
@@ -270,12 +270,12 @@ body.resizing iframe {
   display: flex;
   gap: 4px;
   padding: 6px 8px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
 }
 
 .preview-toolbar button {
   padding: 2px 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 4px;
   background: none;
   color: inherit;
@@ -284,7 +284,7 @@ body.resizing iframe {
 }
 
 .preview-toolbar button.active {
-  background: var(--active);
+  background: var(--accent-soft);
 }
 
 .comment-panel {
@@ -304,22 +304,22 @@ body.resizing iframe {
 .comment-target button {
   border: none;
   background: none;
-  color: var(--muted);
+  color: var(--text-muted);
   cursor: pointer;
 }
 
 .comment-form blockquote {
   margin: 4px 0;
   padding-left: 8px;
-  border-left: 3px solid var(--line);
-  color: var(--muted);
+  border-left: 3px solid var(--border);
+  color: var(--text-muted);
   font-size: 12px;
 }
 
 .comment-form textarea {
   width: 100%;
   padding: 4px 8px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 4px;
   background: none;
   color: inherit;
@@ -334,7 +334,7 @@ body.resizing iframe {
 
 .comment-actions button {
   padding: 2px 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 4px;
   background: none;
   color: inherit;
@@ -350,7 +350,7 @@ body.resizing iframe {
 
 .comments li {
   padding: 6px 0;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border);
 }
 
 .comments p {
@@ -361,7 +361,7 @@ body.resizing iframe {
 .prompt-preview {
   padding: 8px;
   border-radius: 4px;
-  background: var(--active);
+  background: var(--accent-soft);
   font-size: 12px;
   white-space: pre-wrap;
   word-break: break-all;
@@ -369,7 +369,7 @@ body.resizing iframe {
 
 .session-picker {
   padding: 8px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
 }
 
 .session-current {
@@ -379,14 +379,14 @@ body.resizing iframe {
 }
 
 .session-heading {
-  color: var(--muted);
+  color: var(--text-muted);
   font-size: 12px;
 }
 
 .session-current button {
   margin-left: auto;
   padding: 0 8px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 4px;
   background: none;
   color: inherit;
@@ -417,7 +417,7 @@ body.resizing iframe {
 }
 
 .session-candidates button:hover {
-  background: var(--active);
+  background: var(--accent-soft);
 }
 
 .session-candidates .hint {
@@ -446,7 +446,7 @@ body.resizing iframe {
 }
 
 .thread-message.slopper {
-  background: var(--active);
+  background: var(--accent-soft);
   white-space: normal;
 }
 
@@ -475,7 +475,7 @@ body.resizing iframe {
 
 .thread-from {
   display: block;
-  color: var(--muted);
+  color: var(--text-muted);
   font-size: 11px;
 }
 
@@ -488,7 +488,7 @@ body.resizing iframe {
 .thread-reply textarea {
   flex: 1;
   padding: 4px 8px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 4px;
   background: none;
   color: inherit;
@@ -498,7 +498,7 @@ body.resizing iframe {
 .thread-reply button,
 .ask-button {
   padding: 2px 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 4px;
   background: none;
   color: inherit;
