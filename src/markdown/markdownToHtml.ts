@@ -56,3 +56,8 @@ export function markdownToHtml(markdown: string): string {
   const body = DOMPurify.sanitize(renderWithLines(markdown));
   return `<!doctype html><html><head><meta charset="utf-8"><style>${STYLE}</style></head><body><main>${body}</main></body></html>`;
 }
+
+// Slopper の返事のような短い md を、画面に埋め込む HTML にする。アプリの画面に直接入るので必ず消毒する
+export function renderMarkdown(markdown: string): string {
+  return DOMPurify.sanitize(marked.parse(markdown, { async: false }));
+}

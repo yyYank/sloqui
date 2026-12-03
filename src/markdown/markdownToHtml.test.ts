@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { markdownToHtml } from "./markdownToHtml";
+import { markdownToHtml, renderMarkdown } from "./markdownToHtml";
 
 describe("markdownToHtml", () => {
   // iframe にそのまま渡せる、1 枚の HTML にする
@@ -27,5 +27,22 @@ describe("markdownToHtml", () => {
     expect(html).toContain('<div data-sloqui-line="1" data-sloqui-end="1"><h1>計画</h1>');
     expect(html).toContain('<div data-sloqui-line="3" data-sloqui-end="4"><p>本文の');
     expect(html).toContain('<div data-sloqui-line="6" data-sloqui-end="7"><ul>');
+  });
+});
+
+describe("renderMarkdown", () => {
+  // Slopper の返事のような短い md を、画面に埋め込む HTML にする
+  it("Markdown を HTML の断片にする", () => {
+    expect(renderMarkdown("**【結論】**\n- 一つ目")).toBe(
+      "<p><strong>【結論】</strong></p>\n<ul>\n<li>一つ目</li>\n</ul>\n",
+    );
+  });
+
+  // 返事はアプリの画面に直接埋め込むので、危険な HTML は必ず取り除く
+  it("script やイベント属性を取り除く", () => {
+    const html = renderMarkdown('<script>alert(1)</script><img src="x" onerror="alert(1)">');
+
+    expect(html).not.toContain("<script");
+    expect(html).not.toContain("onerror");
   });
 });

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { annotateHtmlLines } from "../prompt/annotateHtmlLines";
-import { type PickMessage, withLinePicker } from "../prompt/linePicker";
+import { type HighlightMessage, type HighlightRange, type PickMessage, withLinePicker } from "../prompt/linePicker";
 import { isMarp, markdownToSlides } from "../slides/markdownToSlides";
 
 type Props = {
@@ -8,10 +8,12 @@ type Props = {
   source: string;
   html: string;
   onPick: (picked: Omit<PickMessage, "type">) => void;
+  // コメント済みの範囲。表示の中でハイライトする
+  highlights: HighlightRange[];
 };
 
 // 選んだファイルを iframe に表示する。md は通常表示とスライド表示を切り替えられる
-export function Preview({ path, source, html, onPick }: Props) {
+export function Preview({ path, source, html, onPick, highlights }: Props) {
   const isMarkdown = /\.md$/i.test(path);
   const [slide, setSlide] = useState(() => isMarkdown && isMarp(source));
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -24,6 +26,14 @@ export function Preview({ path, source, html, onPick }: Props) {
     // md は HTML にするときに行番号を付けてある。HTML は元の文字列に行番号を書き足す
     return withLinePicker(isMarkdown ? html : annotateHtmlLines(html));
   }, [slide, source, html, isMarkdown]);
+
+  // iframe は sandbox で origin を持たないので、送り先は "*" にするしかない。送るのは行番号と短い文字だけ
+  function sendHighlights() {
+    const message: HighlightMessage = { type: "sloqui:highlight", ranges: highlights };
+    iframeRef.current?.contentWindow?.postMessage(message, "*");
+  }
+
+  useEffect(sendHighlights, [highlights]);
 
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
@@ -53,7 +63,15 @@ export function Preview({ path, source, html, onPick }: Props) {
         </div>
       )}
       {/* AI が書いた HTML は信用しない。allow-same-origin を付けないので、中のスクリプトは sloqui の画面や API に触れない */}
-      <iframe ref={iframeRef} className="preview" title={path} sandbox="allow-scripts" srcDoc={shown} />
+      <iframe
+        ref={iframeRef}
+        className="preview"
+        title={path}
+        sandbox="allow-scripts"
+        srcDoc={shown}
+        // 表示を作り直すと印が消えるので、読み込み終わるたびに送り直す
+        onLoad={sendHighlights}
+      />
     </div>
   );
 }

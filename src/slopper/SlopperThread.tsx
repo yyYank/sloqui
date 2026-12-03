@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { renderMarkdown } from "../markdown/markdownToHtml";
 
 export type ThreadMessage = {
   from: "you" | "slopper";
@@ -31,12 +32,20 @@ export function SlopperThread({ thread, onAsk }: Props) {
 
   return (
     <div className="slopper-thread">
-      {thread.messages.map((message, i) => (
-        <p key={i} className={`thread-message ${message.from}`}>
-          <span className="thread-from">{message.from === "you" ? "あなた" : "Slopper"}</span>
-          {message.text}
-        </p>
-      ))}
+      {thread.messages.map((message, i) =>
+        message.from === "you" ? (
+          <div key={i} className="thread-message you">
+            <span className="thread-from">あなた</span>
+            {message.text}
+          </div>
+        ) : (
+          <div key={i} className="thread-message slopper">
+            <span className="thread-from">Slopper</span>
+            {/* Slopper の返事は md で書かれてくるので、消毒した HTML にして表示する */}
+            <div className="markdown" dangerouslySetInnerHTML={{ __html: renderMarkdown(message.text) }} />
+          </div>
+        ),
+      )}
       {thread.pending && <p className="hint">Slopper が考えています…</p>}
       {thread.error && <p className="error">{thread.error}</p>}
       {!thread.pending &&

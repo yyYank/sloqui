@@ -35,13 +35,94 @@ body {
 
 .viewer {
   display: grid;
-  grid-template-columns: 280px 1fr 320px;
   height: 100vh;
 }
 
-.file-list {
-  overflow-y: auto;
+.pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100vh;
+}
+
+.pane-left {
   border-right: 1px solid var(--line);
+}
+
+.pane-right {
+  border-left: 1px solid var(--line);
+}
+
+.pane-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.pane-header {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.pane-header button,
+.pane-collapsed {
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.pane-collapsed {
+  width: 28px;
+  height: 100vh;
+  padding: 8px 0;
+  border-right: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.pane-resizer {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+}
+
+.pane-left .pane-resizer {
+  right: -3px;
+}
+
+.pane-right .pane-resizer {
+  left: -3px;
+}
+
+.pane-resizer:hover {
+  background: var(--accent);
+  opacity: 0.4;
+}
+
+/* ドラッグ中は iframe がポインターの動きを奪わないようにする */
+body.resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
+body.resizing iframe {
+  pointer-events: none;
+}
+
+.file-list {
   padding: 8px;
 }
 
@@ -206,11 +287,6 @@ body {
   background: var(--active);
 }
 
-.side-panel {
-  overflow-y: auto;
-  border-left: 1px solid var(--line);
-}
-
 .comment-panel {
   padding: 8px;
 }
@@ -371,6 +447,30 @@ body {
 
 .thread-message.slopper {
   background: var(--active);
+  white-space: normal;
+}
+
+.thread-message .markdown > :first-child {
+  margin-top: 0;
+}
+
+.thread-message .markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.thread-message .markdown p,
+.thread-message .markdown ul,
+.thread-message .markdown ol {
+  margin: 4px 0;
+}
+
+.thread-message .markdown ul,
+.thread-message .markdown ol {
+  padding-left: 18px;
+}
+
+.thread-message .markdown pre {
+  overflow-x: auto;
 }
 
 .thread-from {

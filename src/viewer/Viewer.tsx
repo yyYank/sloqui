@@ -4,6 +4,7 @@ import { htmlToText } from "../search/htmlToText";
 import { markdownToHtml } from "../markdown/markdownToHtml";
 import { buildPrompt } from "../prompt/buildPrompt";
 import { type Comment, CommentPanel, type PickedLine } from "../prompt/CommentPanel";
+import { Panes } from "./Panes";
 import { Preview } from "./Preview";
 import { searchDocs } from "../search/searchDocs";
 import { SlopperPicker } from "../slopper/SlopperPicker";
@@ -54,6 +55,14 @@ export function Viewer() {
 
   const results = useMemo(() => searchDocs(docs, { path: pathQuery, keyword }), [docs, pathQuery, keyword]);
   const selected = docs.find((doc) => doc.path === selectedPath);
+
+  const highlights = useMemo(
+    () =>
+      comments
+        .filter((c) => c.absolutePath === selected?.absolutePath)
+        .map(({ line, endLine, text }) => ({ line, endLine, text })),
+    [comments, selected?.absolutePath],
+  );
 
   const pick = useCallback(
     (line: Omit<PickedLine, "path" | "absolutePath">) => {
@@ -130,79 +139,92 @@ export function Viewer() {
   }
 
   return (
-    <div className="viewer">
-      <nav className="file-list">
-        <FolderInput folder={folder} onSubmit={openFolder} />
-        {error && <p className="error">{error}</p>}
-        {docs.length === 0 ? (
-          <p className="hint">HTML や Markdown の入ったフォルダの path を入れて Enter を押してください</p>
+    <Panes
+      left={
+        <nav className="file-list">
+          <FolderInput folder={folder} onSubmit={openFolder} />
+          {error && <p className="error">{error}</p>}
+          {docs.length === 0 ? (
+            <p className="hint">HTML や Markdown の入ったフォルダの path を入れて Enter を押してください</p>
+          ) : (
+            <>
+              <div className="search">
+                <input
+                  type="search"
+                  placeholder="path で絞り込む"
+                  value={pathQuery}
+                  onChange={(e) => setPathQuery(e.target.value)}
+                />
+                <input
+                  type="search"
+                  placeholder="キーワードで検索"
+                  value={keyword}
+                  onChange={(e) => setKeyword(e.target.value)}
+                />
+                <p className="hint">
+                  {results.length} / {docs.length} 件
+                </p>
+              </div>
+              <ul>
+                {results.map((result) => (
+                  <li key={result.path}>
+                    <button
+                      type="button"
+                      className={result.path === selectedPath ? "active" : ""}
+                      onClick={() => setSelectedPath(result.path)}
+                    >
+                      {result.path}
+                      {result.hits.length > 0 && <span className="hit-count">{result.hits.length}</span>}
+                    </button>
+                    {result.hits.length > 0 && (
+                      <ul className="hits">
+                        {result.hits.slice(0, MAX_HITS_SHOWN).map((hit) => (
+                          <li key={hit.lineNumber}>
+                            <span className="line-number">{hit.lineNumber}</span>
+                            {hit.line}
+                          </li>
+                        ))}
+                        {result.hits.length > MAX_HITS_SHOWN && (
+                          <li className="hint">ほか {result.hits.length - MAX_HITS_SHOWN} 行</li>
+                        )}
+                      </ul>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </nav>
+      }
+      center={
+        selected ? (
+          // ファイルを替えたら、通常／スライドの選択も最初からにする
+          <Preview
+            key={selected.path}
+            path={selected.path}
+            source={selected.source}
+            html={selected.html}
+            onPick={pick}
+            highlights={highlights}
+          />
         ) : (
-          <>
-            <div className="search">
-              <input
-                type="search"
-                placeholder="path で絞り込む"
-                value={pathQuery}
-                onChange={(e) => setPathQuery(e.target.value)}
-              />
-              <input
-                type="search"
-                placeholder="キーワードで検索"
-                value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
-              />
-              <p className="hint">
-                {results.length} / {docs.length} 件
-              </p>
-            </div>
-            <ul>
-              {results.map((result) => (
-                <li key={result.path}>
-                  <button
-                    type="button"
-                    className={result.path === selectedPath ? "active" : ""}
-                    onClick={() => setSelectedPath(result.path)}
-                  >
-                    {result.path}
-                    {result.hits.length > 0 && <span className="hit-count">{result.hits.length}</span>}
-                  </button>
-                  {result.hits.length > 0 && (
-                    <ul className="hits">
-                      {result.hits.slice(0, MAX_HITS_SHOWN).map((hit) => (
-                        <li key={hit.lineNumber}>
-                          <span className="line-number">{hit.lineNumber}</span>
-                          {hit.line}
-                        </li>
-                      ))}
-                      {result.hits.length > MAX_HITS_SHOWN && (
-                        <li className="hint">ほか {result.hits.length - MAX_HITS_SHOWN} 行</li>
-                      )}
-                    </ul>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </nav>
-      {selected ? (
-        // ファイルを替えたら、通常／スライドの選択も最初からにする
-        <Preview key={selected.path} path={selected.path} source={selected.source} html={selected.html} onPick={pick} />
-      ) : (
-        <div className="preview empty" />
-      )}
-      <div className="side-panel">
-        {selected && <SlopperPicker key={selected.absolutePath} path={selected.absolutePath} />}
-        <CommentPanel
-          picked={picked}
-          comments={comments}
-          onAdd={addComment}
-          onCancel={() => setPicked(null)}
-          onRemove={(id) => setComments((current) => current.filter((c) => c.id !== id))}
-          onClear={() => setComments([])}
-          onAsk={askSlopper}
-        />
-      </div>
-    </div>
+          <div className="preview empty" />
+        )
+      }
+      right={
+        <div className="side-panel">
+          {selected && <SlopperPicker key={selected.absolutePath} path={selected.absolutePath} />}
+          <CommentPanel
+            picked={picked}
+            comments={comments}
+            onAdd={addComment}
+            onCancel={() => setPicked(null)}
+            onRemove={(id) => setComments((current) => current.filter((c) => c.id !== id))}
+            onClear={() => setComments([])}
+            onAsk={askSlopper}
+          />
+        </div>
+      }
+    />
   );
 }
