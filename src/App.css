@@ -171,3 +171,37 @@ body {
 .error {
   color: #dc2626;
 }
+
+.preview-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100vh;
+}
+
+.preview-pane .preview {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.preview-toolbar {
+  display: flex;
+  gap: 4px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.preview-toolbar button {
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.preview-toolbar button.active {
+  background: var(--active);
+}

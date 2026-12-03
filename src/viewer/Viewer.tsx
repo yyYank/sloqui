@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { FolderInput } from "./FolderInput";
 import { htmlToText } from "./htmlToText";
 import { markdownToHtml } from "./markdownToHtml";
+import { Preview } from "./Preview";
 import { searchDocs } from "./searchDocs";
 
 type DocMeta = {
@@ -131,8 +132,8 @@ export function Viewer() {
         )}
       </nav>
       {selected ? (
-        // AI が書いた HTML は信用しない。allow-same-origin を付けないので、中のスクリプトは sloqui の画面や API に触れない
-        <iframe className="preview" title={selected.path} sandbox="allow-scripts" srcDoc={selected.html} />
+        // ファイルを替えたら、通常／スライドの選択も最初からにする
+        <Preview key={selected.path} path={selected.path} source={selected.source} html={selected.html} />
       ) : (
         <div className="preview empty" />
       )}
