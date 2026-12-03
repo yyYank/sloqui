@@ -1,19 +1,6 @@
-import { useEffect, useState } from "react";
+import "./App.css";
+import { Viewer } from "./viewer/Viewer";
 
 export function App() {
-  const [status, setStatus] = useState("checking...");
-
-  useEffect(() => {
-    fetch("/api/health")
-      .then((res) => res.json())
-      .then((body: { status: string }) => setStatus(body.status))
-      .catch(() => setStatus("unreachable"));
-  }, []);
-
-  return (
-    <main>
-      <h1>sloqui</h1>
-      <p>server: {status}</p>
-    </main>
-  );
+  return <Viewer />;
 }
