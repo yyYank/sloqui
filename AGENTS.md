@@ -19,8 +19,8 @@ sloqui で作業するエージェント向けの決めごとです。目指す�
 - `src/markdown/`：md を HTML にする
 - `src/slides/`：md を Marp のスライドにする
 - `src/prompt/`：表示した場所を元の行に戻し、コメントからエージェントへのプロンプトを作る
-- `src/session/`：ファイルを書いたセッションを選ぶ
-- `server/sessions/`：Claude Code（`~/.claude/projects`）・Codex（`~/.codex/sessions`）の記録から、ファイルを書いたセッションを探す。rg が要る
+- `src/slopper/`：ファイルを書いたセッション（Slopper）を選ぶ
+- `server/slopper/`：Claude Code（`~/.claude/projects`）・Codex（`~/.codex/sessions`）の記録から、ファイルを書いたセッションを探す。rg が要る
 - `server/folder/`：フォルダの補完と読み込み
 - `server/store/`：`data/` への保存
 

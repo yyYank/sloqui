@@ -1,18 +1,18 @@
 import { useEffect, useState } from "react";
 
-type Agent = "claude" | "codex";
+type SlopperKind = "claude" | "codex";
 
 type Candidate = {
-  agent: Agent;
+  agent: SlopperKind;
   sessionId: string;
   cwd: string;
   lastMentionedAt: string;
   wrote: boolean;
 };
 
-type Linked = { agent: Agent; sessionId: string; cwd: string };
+type Linked = { agent: SlopperKind; sessionId: string; cwd: string };
 
-const AGENT_LABEL: Record<Agent, string> = { claude: "Claude Code", codex: "Codex" };
+const AGENT_LABEL: Record<SlopperKind, string> = { claude: "Claude Code", codex: "Codex" };
 
 function folderName(cwd: string): string {
   return cwd.split("/").filter(Boolean).at(-1) ?? cwd;
@@ -23,7 +23,7 @@ function formatTime(iso: string): string {
 }
 
 // 表示中のファイルを書いたセッションを探し、話し相手として選ぶ
-export function SessionPicker({ path }: { path: string }) {
+export function SlopperPicker({ path }: { path: string }) {
   const [linked, setLinked] = useState<Linked | null>(null);
   const [candidates, setCandidates] = useState<Candidate[] | null>(null);
   const [choosing, setChoosing] = useState(false);

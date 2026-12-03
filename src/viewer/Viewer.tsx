@@ -5,7 +5,7 @@ import { markdownToHtml } from "../markdown/markdownToHtml";
 import { type Comment, CommentPanel, type PickedLine } from "../prompt/CommentPanel";
 import { Preview } from "./Preview";
 import { searchDocs } from "../search/searchDocs";
-import { SessionPicker } from "../session/SessionPicker";
+import { SlopperPicker } from "../slopper/SlopperPicker";
 
 type DocMeta = {
   path: string;
@@ -161,7 +161,7 @@ export function Viewer() {
         <div className="preview empty" />
       )}
       <div className="side-panel">
-        {selected && <SessionPicker key={selected.absolutePath} path={selected.absolutePath} />}
+        {selected && <SlopperPicker key={selected.absolutePath} path={selected.absolutePath} />}
         <CommentPanel
           picked={picked}
           comments={comments}

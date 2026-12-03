@@ -5,7 +5,7 @@ import { csrf } from "hono/csrf";
 import { completeDir } from "./folder/completeDir";
 import { expandHome } from "./folder/expandHome";
 import { type DocMeta, scanFolder } from "./folder/scanFolder";
-import { findSessions, type SessionRoots } from "./sessions/findSessions";
+import { traceSloppers, type SlopperRoots } from "./slopper/traceSloppers";
 import type { JsonFolderStore } from "./store/folderStore";
 import type { JsonSessionStore } from "./store/sessionStore";
 
@@ -13,7 +13,7 @@ export type AppDeps = {
   home: string;
   folderStore: Pick<JsonFolderStore, "get" | "set">;
   sessionStore: Pick<JsonSessionStore, "get" | "set">;
-  sessionRoots: SessionRoots;
+  sessionRoots: SlopperRoots;
 };
 
 export function createApp(deps: AppDeps) {
@@ -75,7 +75,7 @@ export function createApp(deps: AppDeps) {
     }
     const [linked, candidates] = await Promise.all([
       deps.sessionStore.get(path),
-      findSessions(basename(path), deps.sessionRoots),
+      traceSloppers(basename(path), deps.sessionRoots),
     ]);
     return c.json({ linked, candidates });
   });
@@ -86,7 +86,7 @@ export function createApp(deps: AppDeps) {
     if (!isListed(body.path)) {
       return c.json({ error: "ファイルが見つかりません" }, 404);
     }
-    const candidates = await findSessions(basename(body.path), deps.sessionRoots);
+    const candidates = await traceSloppers(basename(body.path), deps.sessionRoots);
     const chosen = candidates.find((s) => s.agent === body.agent && s.sessionId === body.sessionId);
     if (!chosen) {
       return c.json({ error: "そのセッションは候補にありません" }, 400);

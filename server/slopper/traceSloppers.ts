@@ -3,10 +3,10 @@ import { readFile } from "node:fs/promises";
 import { basename, dirname } from "node:path";
 import { promisify } from "node:util";
 
-export type Agent = "claude" | "codex";
+export type SlopperKind = "claude" | "codex";
 
-export type SessionCandidate = {
-  agent: Agent;
+export type SlopperCandidate = {
+  agent: SlopperKind;
   sessionId: string;
   cwd: string;
   // そのファイル名が最後に出てきた日時
@@ -15,7 +15,7 @@ export type SessionCandidate = {
   wrote: boolean;
 };
 
-export type SessionRoots = {
+export type SlopperRoots = {
   claude: string;
   codex: string;
 };
@@ -96,11 +96,11 @@ function codexWrote(entry: LogEntry, fileName: string): boolean {
 }
 
 function summarize(
-  agent: Agent,
+  agent: SlopperKind,
   entries: LogEntry[],
   ids: { sessionId?: string; cwd?: string },
   wrote: (entry: LogEntry) => boolean,
-): SessionCandidate | null {
+): SlopperCandidate | null {
   if (!ids.sessionId || !ids.cwd) {
     return null;
   }
@@ -114,7 +114,7 @@ function summarize(
   };
 }
 
-async function readClaude(log: string, fileName: string): Promise<SessionCandidate | null> {
+async function readClaude(log: string, fileName: string): Promise<SlopperCandidate | null> {
   const text = await readFile(log, "utf8");
   const mentions = parseLines(text, (line) => line.includes(fileName));
   // sessionId と cwd は、ファイル名が出てこない行にしかないこともある
@@ -123,7 +123,7 @@ async function readClaude(log: string, fileName: string): Promise<SessionCandida
   return summarize("claude", mentions, { sessionId: ids?.sessionId, cwd: ids?.cwd }, (e) => claudeWrote(e, fileName));
 }
 
-async function readCodex(log: string, fileName: string): Promise<SessionCandidate | null> {
+async function readCodex(log: string, fileName: string): Promise<SlopperCandidate | null> {
   const text = await readFile(log, "utf8");
   const mentions = parseLines(text, (line) => line.includes(fileName));
   const meta = parseLines(text, (line) => line.includes('"session_meta"')).find((e) => e.type === "session_meta");
@@ -134,7 +134,7 @@ async function readCodex(log: string, fileName: string): Promise<SessionCandidat
 
 // ファイル名が出てくる Claude Code・Codex のセッションを探す。
 // ファイルは書かれたあとに移動されることがあるので、絶対 path ではなくファイル名で探す
-export async function findSessions(fileName: string, roots: SessionRoots): Promise<SessionCandidate[]> {
+export async function traceSloppers(fileName: string, roots: SlopperRoots): Promise<SlopperCandidate[]> {
   // Claude Code のセッションは <roots.claude>/<cwd>/<sessionId>.jsonl。その下のフォルダはサブエージェントなどの記録
   const claudeLogs = (await grepLogs(fileName, roots.claude)).filter((log) => dirname(dirname(log)) === roots.claude);
   const codexLogs = await grepLogs(fileName, roots.codex);
@@ -145,6 +145,6 @@ export async function findSessions(fileName: string, roots: SessionRoots): Promi
   ]);
 
   return candidates
-    .filter((c): c is SessionCandidate => c !== null)
+    .filter((c): c is SlopperCandidate => c !== null)
     .sort((a, b) => Number(b.wrote) - Number(a.wrote) || b.lastMentionedAt.localeCompare(a.lastMentionedAt));
 }

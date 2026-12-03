@@ -1,8 +1,8 @@
-import type { Agent } from "../sessions/findSessions";
+import type { SlopperKind } from "../slopper/traceSloppers";
 import { readJson, writeJson } from "./jsonFile";
 
 export type SessionLink = {
-  agent: Agent;
+  agent: SlopperKind;
   sessionId: string;
   cwd: string;
 };

@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { findSessions, type SessionRoots } from "./findSessions";
+import { traceSloppers, type SlopperRoots } from "./traceSloppers";
 
 const jsonl = (lines: unknown[]) => `${lines.map((l) => JSON.stringify(l)).join("\n")}\n`;
 
@@ -21,8 +21,8 @@ function codexLog(id: string, cwd: string, events: { timestamp: string; payload:
   ]);
 }
 
-describe("findSessions", () => {
-  let roots: SessionRoots;
+describe("traceSloppers", () => {
+  let roots: SlopperRoots;
   let base: string;
 
   beforeEach(async () => {
@@ -51,7 +51,7 @@ describe("findSessions", () => {
       ]),
     );
 
-    expect(await findSessions("plan.html", roots)).toEqual([
+    expect(await traceSloppers("plan.html", roots)).toEqual([
       { agent: "claude", sessionId: "s1", cwd: "/work/app", lastMentionedAt: "2026-12-02T05:10:00.000Z", wrote: true },
     ]);
   });
@@ -72,7 +72,7 @@ describe("findSessions", () => {
       ]),
     );
 
-    expect(await findSessions("plan.html", roots)).toEqual([
+    expect(await traceSloppers("plan.html", roots)).toEqual([
       { agent: "codex", sessionId: "c1", cwd: "/work/app", lastMentionedAt: "2026-12-02T06:00:00.000Z", wrote: true },
     ]);
   });
@@ -103,7 +103,7 @@ describe("findSessions", () => {
       ]),
     );
 
-    expect((await findSessions("plan.html", roots)).map((s) => [s.sessionId, s.wrote])).toEqual([
+    expect((await traceSloppers("plan.html", roots)).map((s) => [s.sessionId, s.wrote])).toEqual([
       ["wrote", true],
       ["read-new", false],
       ["read-old", false],
@@ -122,7 +122,7 @@ describe("findSessions", () => {
       ]),
     );
 
-    expect((await findSessions("plan.html", roots)).map((s) => s.wrote)).toEqual([false]);
+    expect((await traceSloppers("plan.html", roots)).map((s) => s.wrote)).toEqual([false]);
   });
 
   // サブエージェントなどの記録（セッションのフォルダの中）は、話しかける相手ではないので除く
@@ -135,11 +135,11 @@ describe("findSessions", () => {
       ]),
     );
 
-    expect(await findSessions("plan.html", roots)).toEqual([]);
+    expect(await traceSloppers("plan.html", roots)).toEqual([]);
   });
 
   // 記録のフォルダがない（Codex を使っていない）環境でも動く
   it("記録のフォルダがなければ空を返す", async () => {
-    expect(await findSessions("plan.html", { claude: join(base, "none1"), codex: join(base, "none2") })).toEqual([]);
+    expect(await traceSloppers("plan.html", { claude: join(base, "none1"), codex: join(base, "none2") })).toEqual([]);
   });
 });
