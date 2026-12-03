@@ -5,6 +5,8 @@ export type SessionLink = {
   agent: SlopperKind;
   sessionId: string;
   cwd: string;
+  // sloqui が fork して話しているセッション。元の作業セッションとは別
+  forkedSessionId?: string;
 };
 
 type Saved = { links: Record<string, SessionLink> };

@@ -4,15 +4,27 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApp as createRawApp } from "./app";
 import { JsonFolderStore } from "./store/folderStore";
+import type { Slopper } from "./slopper/slopper";
 import { JsonSessionStore } from "./store/sessionStore";
 
+// CLI を動かさず、受け取った内容をそのまま返す Slopper
+function fakeSlopper(): Slopper {
+  return {
+    ask: async (session, prompt) => ({ reply: `返事：${prompt}`, sessionId: session.forkedSessionId ?? "forked-1" }),
+  };
+}
+
 // 画面からのリクエストと同じく、同じ origin から送ったことを示すヘッダーを付けて呼ぶ
-function createApp(home: string) {
+function createApp(
+  home: string,
+  sloppers: Record<"claude" | "codex", Slopper> = { claude: fakeSlopper(), codex: fakeSlopper() },
+) {
   const app = createRawApp({
     home,
     folderStore: new JsonFolderStore(join(home, "data", "folder.json")),
     sessionStore: new JsonSessionStore(join(home, "data", "sessions.json")),
     sessionRoots: { claude: join(home, ".claude", "projects"), codex: join(home, ".codex", "sessions") },
+    sloppers,
   });
   return {
     request: (path: string, init: RequestInit = {}) =>
@@ -198,5 +210,104 @@ describe("app のセッション", () => {
     const res = await link(app, { path: plan, agent: "claude", sessionId: "other", cwd: "/" });
 
     expect(res.status).toBe(400);
+  });
+});
+
+describe("app の Slopper との会話", () => {
+  let home: string;
+  let plan: string;
+
+  beforeEach(async () => {
+    home = await mkdtemp(join(tmpdir(), "sloqui-app-ask-"));
+    await mkdir(join(home, "work"));
+    plan = join(home, "work", "plan.md");
+    await writeFile(plan, "# 計画");
+    await mkdir(join(home, ".claude", "projects", "-repo"), { recursive: true });
+    const write = {
+      type: "assistant",
+      sessionId: "s1",
+      cwd: "/repo",
+      timestamp: "2026-12-02T00:00:00.000Z",
+      message: { content: [{ type: "tool_use", name: "Write", input: { file_path: "/repo/plan.md", content: "x" } }] },
+    };
+    await writeFile(join(home, ".claude", "projects", "-repo", "s1.jsonl"), `${JSON.stringify(write)}\n`);
+  });
+
+  afterEach(async () => {
+    await rm(home, { recursive: true, force: true });
+  });
+
+  function ask(app: ReturnType<typeof createApp>, prompt: string) {
+    return app.request("/api/slopper/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path: plan, prompt }),
+    });
+  }
+
+  async function linkedApp(sloppers?: Record<"claude" | "codex", Slopper>) {
+    const app = createApp(home, sloppers);
+    await postFolder(app, "~/work");
+    await app.request("/api/sessions/link", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path: plan, agent: "claude", sessionId: "s1" }),
+    });
+    return app;
+  }
+
+  // 選んだセッションの Slopper に聞き、返事を返す
+  it("POST /api/slopper/ask で、選んだセッションに聞いた返事を返す", async () => {
+    const app = await linkedApp();
+
+    const res = await ask(app, "この行の意図は？");
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ reply: "返事：この行の意図は？" });
+  });
+
+  // 2 回目からは、1 回目で fork したセッションの続きとして聞く
+  it("2 回目は、fork したセッションの続きとして聞く", async () => {
+    const calls: unknown[] = [];
+    const recording: Slopper = {
+      ask: async (session) => {
+        calls.push(session);
+        return { reply: "ok", sessionId: "forked-1" };
+      },
+    };
+    const app = await linkedApp({ claude: recording, codex: recording });
+
+    await ask(app, "一つ目");
+    await ask(app, "二つ目");
+
+    expect(calls).toEqual([
+      { sessionId: "s1", cwd: "/repo" },
+      { sessionId: "s1", cwd: "/repo", forkedSessionId: "forked-1" },
+    ]);
+  });
+
+  // まだ話し相手を選んでいなければ、聞けない
+  it("セッションを選んでいなければ 400 にする", async () => {
+    const app = createApp(home);
+    await postFolder(app, "~/work");
+
+    const res = await ask(app, "質問");
+
+    expect(res.status).toBe(400);
+  });
+
+  // CLI が失敗したら、理由を画面に出せるよう 502 で返す
+  it("Slopper が失敗したら 502 で理由を返す", async () => {
+    const failing: Slopper = {
+      ask: async () => {
+        throw new Error("タイムアウトしました");
+      },
+    };
+    const app = await linkedApp({ claude: failing, codex: failing });
+
+    const res = await ask(app, "質問");
+
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: "タイムアウトしました" });
   });
 });

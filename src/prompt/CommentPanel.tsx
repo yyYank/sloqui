@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { SlopperThread, type Thread } from "../slopper/SlopperThread";
 import { buildPrompt, type LineComment } from "./buildPrompt";
 
 export type PickedLine = {
@@ -14,6 +15,7 @@ export type PickedLine = {
 export type Comment = PickedLine & {
   id: number;
   body: string;
+  thread: Thread;
 };
 
 type Props = {
@@ -23,6 +25,7 @@ type Props = {
   onCancel: () => void;
   onRemove: (id: number) => void;
   onClear: () => void;
+  onAsk: (id: number, followUp?: string) => void;
 };
 
 function lineLabel({ path, line, endLine }: { path: string; line: number; endLine: number }): string {
@@ -30,7 +33,7 @@ function lineLabel({ path, line, endLine }: { path: string; line: number; endLin
 }
 
 // 表示した場所にコメントを付け、溜めたコメントをエージェントへのプロンプトにする
-export function CommentPanel({ picked, comments, onAdd, onCancel, onRemove, onClear }: Props) {
+export function CommentPanel({ picked, comments, onAdd, onCancel, onRemove, onClear, onAsk }: Props) {
   const [body, setBody] = useState("");
   const [copied, setCopied] = useState(false);
   const prompt = buildPrompt(
@@ -95,6 +98,7 @@ export function CommentPanel({ picked, comments, onAdd, onCancel, onRemove, onCl
                   </button>
                 </div>
                 <p>{c.body}</p>
+                <SlopperThread thread={c.thread} onAsk={(followUp) => onAsk(c.id, followUp)} />
               </li>
             ))}
           </ul>

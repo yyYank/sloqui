@@ -3,6 +3,9 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { createApp } from "./app";
 import { JsonFolderStore } from "./store/folderStore";
+import { createClaudeSlopper } from "./slopper/claudeSlopper";
+import { createCodexSlopper } from "./slopper/codexSlopper";
+import { execWithStdin } from "./slopper/exec";
 import { JsonSessionStore } from "./store/sessionStore";
 
 const port = 15176;
@@ -13,6 +16,7 @@ const app = createApp({
   folderStore: new JsonFolderStore(join(dataDir, "folder.json")),
   sessionStore: new JsonSessionStore(join(dataDir, "sessions.json")),
   sessionRoots: { claude: join(homedir(), ".claude", "projects"), codex: join(homedir(), ".codex", "sessions") },
+  sloppers: { claude: createClaudeSlopper(execWithStdin), codex: createCodexSlopper(execWithStdin) },
 });
 
 // 手元のブラウザからだけ使うので、同じ LAN のほかの端末からはつながらないようにする

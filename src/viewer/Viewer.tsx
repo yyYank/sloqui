@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FolderInput } from "../folder/FolderInput";
 import { htmlToText } from "../search/htmlToText";
 import { markdownToHtml } from "../markdown/markdownToHtml";
+import { buildPrompt } from "../prompt/buildPrompt";
 import { type Comment, CommentPanel, type PickedLine } from "../prompt/CommentPanel";
 import { Preview } from "./Preview";
 import { searchDocs } from "../search/searchDocs";
@@ -67,9 +68,39 @@ export function Viewer() {
     if (!picked) {
       return;
     }
-    const comment = { ...picked, id: nextCommentId.current++, body };
+    const comment = { ...picked, id: nextCommentId.current++, body, thread: { messages: [], pending: false } };
     setComments((current) => [...current, comment]);
     setPicked(null);
+  }
+
+  function updateThread(id: number, update: (thread: Comment["thread"]) => Comment["thread"]) {
+    setComments((current) => current.map((c) => (c.id === id ? { ...c, thread: update(c.thread) } : c)));
+  }
+
+  // 最初はコメントを path:行番号 付きで送り、続きはそのまま送る（相手のセッションが前の話を覚えている）
+  async function askSlopper(id: number, followUp?: string) {
+    const comment = comments.find((c) => c.id === id);
+    if (!comment) {
+      return;
+    }
+    const prompt =
+      followUp ??
+      buildPrompt([{ path: comment.absolutePath, line: comment.line, endLine: comment.endLine, body: comment.body }]);
+    updateThread(id, (t) => ({
+      messages: [...t.messages, { from: "you", text: followUp ?? comment.body }],
+      pending: true,
+    }));
+    const res = await fetch("/api/slopper/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path: comment.absolutePath, prompt }),
+    }).catch(() => null);
+    const body: { reply?: string; error?: string } = res ? await res.json() : { error: "サーバーにつながりません" };
+    updateThread(id, (t) =>
+      body.reply === undefined
+        ? { ...t, pending: false, error: body.error ?? "返事をもらえませんでした" }
+        : { messages: [...t.messages, { from: "slopper", text: body.reply }], pending: false },
+    );
   }
 
   async function show(res: Response) {
@@ -169,6 +200,7 @@ export function Viewer() {
           onCancel={() => setPicked(null)}
           onRemove={(id) => setComments((current) => current.filter((c) => c.id !== id))}
           onClear={() => setComments([])}
+          onAsk={askSlopper}
         />
       </div>
     </div>

@@ -357,3 +357,51 @@ body {
   color: #fff;
   font-size: 11px;
 }
+
+.slopper-thread {
+  margin-top: 4px;
+}
+
+.thread-message {
+  margin: 4px 0;
+  padding: 4px 8px;
+  border-radius: 4px;
+  white-space: pre-wrap;
+}
+
+.thread-message.slopper {
+  background: var(--active);
+}
+
+.thread-from {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.thread-reply {
+  display: flex;
+  gap: 4px;
+  align-items: flex-end;
+}
+
+.thread-reply textarea {
+  flex: 1;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.thread-reply button,
+.ask-button {
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}

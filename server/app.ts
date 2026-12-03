@@ -5,7 +5,8 @@ import { csrf } from "hono/csrf";
 import { completeDir } from "./folder/completeDir";
 import { expandHome } from "./folder/expandHome";
 import { type DocMeta, scanFolder } from "./folder/scanFolder";
-import { traceSloppers, type SlopperRoots } from "./slopper/traceSloppers";
+import type { Slopper } from "./slopper/slopper";
+import { type SlopperKind, type SlopperRoots, traceSloppers } from "./slopper/traceSloppers";
 import type { JsonFolderStore } from "./store/folderStore";
 import type { JsonSessionStore } from "./store/sessionStore";
 
@@ -14,6 +15,7 @@ export type AppDeps = {
   folderStore: Pick<JsonFolderStore, "get" | "set">;
   sessionStore: Pick<JsonSessionStore, "get" | "set">;
   sessionRoots: SlopperRoots;
+  sloppers: Record<SlopperKind, Slopper>;
 };
 
 export function createApp(deps: AppDeps) {
@@ -94,6 +96,38 @@ export function createApp(deps: AppDeps) {
     const link = { agent: chosen.agent, sessionId: chosen.sessionId, cwd: chosen.cwd };
     await deps.sessionStore.set(body.path, link);
     return c.json({ linked: link });
+  });
+
+  // ファイルに選んであるセッションの Slopper に聞く。どのセッション・cwd で動かすかは、画面からは受け取らない
+  app.post("/api/slopper/ask", async (c) => {
+    const body = await c.req.json<{ path?: unknown; prompt?: unknown }>();
+    if (!isListed(body.path)) {
+      return c.json({ error: "ファイルが見つかりません" }, 404);
+    }
+    if (typeof body.prompt !== "string" || !body.prompt.trim()) {
+      return c.json({ error: "聞く内容を入れてください" }, 400);
+    }
+    const link = await deps.sessionStore.get(body.path);
+    if (!link) {
+      return c.json({ error: "話し相手のセッションを選んでください" }, 400);
+    }
+    try {
+      const { reply, sessionId } = await deps.sloppers[link.agent].ask(
+        {
+          sessionId: link.sessionId,
+          cwd: link.cwd,
+          ...(link.forkedSessionId && { forkedSessionId: link.forkedSessionId }),
+        },
+        body.prompt,
+      );
+      // 次からは fork した先で続けられるよう覚えておく
+      await deps.sessionStore.set(body.path, { ...link, forkedSessionId: sessionId });
+      return c.json({ reply });
+    } catch (error) {
+      // 失敗は画面に出すだけでなく、サーバーのログにも残す
+      console.error("[sloqui] Slopper への問い合わせに失敗しました", error);
+      return c.json({ error: error instanceof Error ? error.message : String(error) }, 502);
+    }
   });
 
   return app;
