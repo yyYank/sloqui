@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FolderInput } from "../folder/FolderInput";
 import { htmlToText } from "../search/htmlToText";
 import { markdownToHtml } from "../markdown/markdownToHtml";
+import { type Comment, CommentPanel, type PickedLine } from "../prompt/CommentPanel";
 import { Preview } from "./Preview";
 import { searchDocs } from "../search/searchDocs";
 
@@ -45,9 +46,30 @@ export function Viewer() {
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [pathQuery, setPathQuery] = useState("");
   const [keyword, setKeyword] = useState("");
+  const [picked, setPicked] = useState<PickedLine | null>(null);
+  const [comments, setComments] = useState<Comment[]>([]);
+  const nextCommentId = useRef(1);
 
   const results = useMemo(() => searchDocs(docs, { path: pathQuery, keyword }), [docs, pathQuery, keyword]);
   const selected = docs.find((doc) => doc.path === selectedPath);
+
+  const pick = useCallback(
+    (line: Omit<PickedLine, "path" | "absolutePath">) => {
+      if (selected) {
+        setPicked({ ...line, path: selected.path, absolutePath: selected.absolutePath });
+      }
+    },
+    [selected],
+  );
+
+  function addComment(body: string) {
+    if (!picked) {
+      return;
+    }
+    const comment = { ...picked, id: nextCommentId.current++, body };
+    setComments((current) => [...current, comment]);
+    setPicked(null);
+  }
 
   async function show(res: Response) {
     const body: FolderResponse = await res.json();
@@ -133,10 +155,18 @@ export function Viewer() {
       </nav>
       {selected ? (
         // ファイルを替えたら、通常／スライドの選択も最初からにする
-        <Preview key={selected.path} path={selected.path} source={selected.source} html={selected.html} />
+        <Preview key={selected.path} path={selected.path} source={selected.source} html={selected.html} onPick={pick} />
       ) : (
         <div className="preview empty" />
       )}
+      <CommentPanel
+        picked={picked}
+        comments={comments}
+        onAdd={addComment}
+        onCancel={() => setPicked(null)}
+        onRemove={(id) => setComments((current) => current.filter((c) => c.id !== id))}
+        onClear={() => setComments([])}
+      />
     </div>
   );
 }

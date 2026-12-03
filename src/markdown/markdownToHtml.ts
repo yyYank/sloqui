@@ -28,7 +28,31 @@ img { max-width: 100%; }
 `;
 
 // AI が書いた Markdown は外から来た文章なので、HTML にしたら必ず消毒してから iframe に渡す
+function countNewlines(text: string): number {
+  return text.split("\n").length - 1;
+}
+
+// クリックした場所を元の md の行に戻せるよう、ブロックごとに始まりと終わりの行を付けて HTML にする
+function renderWithLines(markdown: string): string {
+  const tokens = marked.lexer(markdown);
+  let line = 1;
+  let out = "";
+  for (const token of tokens) {
+    const leading = token.raw.slice(0, token.raw.length - token.raw.trimStart().length);
+    const start = line + countNewlines(leading);
+    const end = start + countNewlines(token.raw.trim());
+    line += countNewlines(token.raw);
+    if (token.type === "space") {
+      continue;
+    }
+    // 参照形式のリンク（[a][1]）を解決できるよう、文書全体のリンク定義を渡す
+    const html = marked.parser(Object.assign([token], { links: tokens.links }));
+    out += `<div data-sloqui-line="${start}" data-sloqui-end="${end}">${html}</div>`;
+  }
+  return out;
+}
+
 export function markdownToHtml(markdown: string): string {
-  const body = DOMPurify.sanitize(marked.parse(markdown, { async: false }));
+  const body = DOMPurify.sanitize(renderWithLines(markdown));
   return `<!doctype html><html><head><meta charset="utf-8"><style>${STYLE}</style></head><body><main>${body}</main></body></html>`;
 }

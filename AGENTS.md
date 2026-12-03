@@ -18,6 +18,7 @@ sloqui で作業するエージェント向けの決めごとです。目指す�
 - `src/search/`：path とキーワードの検索
 - `src/markdown/`：md を HTML にする
 - `src/slides/`：md を Marp のスライドにする
+- `src/prompt/`：表示した場所を元の行に戻し、コメントからエージェントへのプロンプトを作る
 - `server/folder/`：フォルダの補完と読み込み
 - `server/store/`：`data/` への保存
 

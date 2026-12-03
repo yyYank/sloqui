@@ -19,4 +19,13 @@ describe("markdownToHtml", () => {
     expect(html).not.toContain("<script");
     expect(html).not.toContain("onerror");
   });
+
+  // クリックした場所を元の md の行に戻せるよう、ブロックごとに始まりと終わりの行を付ける
+  it("ブロックごとに元の md の行番号を付ける", () => {
+    const html = markdownToHtml("# 計画\n\n本文の\n続き\n\n- 一つ目\n- 二つ目\n");
+
+    expect(html).toContain('<div data-sloqui-line="1" data-sloqui-end="1"><h1>計画</h1>');
+    expect(html).toContain('<div data-sloqui-line="3" data-sloqui-end="4"><p>本文の');
+    expect(html).toContain('<div data-sloqui-line="6" data-sloqui-end="7"><ul>');
+  });
 });
