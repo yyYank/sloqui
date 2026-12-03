@@ -617,3 +617,77 @@ textarea {
 .brand img {
   border-radius: 4px;
 }
+
+/* 分析のページ。読み物として見せるので、幅を絞って縦に並べる */
+.analysis {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+
+.analysis h1 {
+  margin: 12px 0 0;
+  font-size: 18px;
+}
+
+.analysis .groups {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.analysis .groups > li {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.analysis .terms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.analysis .term {
+  padding: 0 8px;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+}
+
+.analysis .group-meta {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 8px 0 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.analysis .scattered {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--accent);
+}
+
+.analysis .group-paths {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.analysis-link {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  margin-bottom: 8px;
+  color: var(--accent);
+  font-size: 12px;
+}

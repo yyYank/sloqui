@@ -1,3 +1,4 @@
+import { ChartNetwork } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FolderInput } from "../folder/FolderInput";
 import { type Doc, type DocMeta, loadDocs } from "../folder/loadDocs";
@@ -117,6 +118,12 @@ export function Viewer() {
       left={
         <nav className="file-list">
           <FolderInput folder={folder} onSubmit={openFolder} />
+          {docs.length > 0 && (
+            <a className="analysis-link" href="/analysis" target="_blank" rel="noopener">
+              <ChartNetwork size={14} />
+              似た文書をまとめて見る
+            </a>
+          )}
           {error && <p className="error">{error}</p>}
           {docs.length === 0 ? (
             <p className="hint">HTML や Markdown の入ったフォルダの path を入れて Enter を押してください</p>
