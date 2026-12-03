@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FolderInput } from "../folder/FolderInput";
-import { htmlToText } from "../search/htmlToText";
-import { markdownToHtml } from "../markdown/markdownToHtml";
+import { type Doc, type DocMeta, loadDocs } from "../folder/loadDocs";
 import { type Comment, CommentPanel, type PickedLine } from "../prompt/CommentPanel";
 import { Panes } from "./Panes";
 import { Preview } from "./Preview";
@@ -9,38 +8,10 @@ import { searchDocs } from "../search/searchDocs";
 import { buildAskPrompt } from "../slopper/askPrompt";
 import { SlopperPicker } from "../slopper/SlopperPicker";
 
-type DocMeta = {
-  path: string;
-  relativePath: string;
-};
-
-type Doc = {
-  // 一覧と検索で使う、フォルダからの相対 path
-  path: string;
-  // プロンプトで AI に場所を伝えるための絶対 path
-  absolutePath: string;
-  source: string;
-  html: string;
-  text: string;
-};
-
 type FolderResponse = { folder: string | null; docs: DocMeta[]; error?: string };
 
 // 1 ファイルに出すヒット行の上限。多すぎると一覧が読めなくなる
 const MAX_HITS_SHOWN = 5;
-
-// キーワード検索ですぐ絞り込めるよう、フォルダを選んだ時点で全ファイルを読んでおく
-async function loadDocs(metas: DocMeta[]): Promise<Doc[]> {
-  return Promise.all(
-    metas.map(async (meta) => {
-      const res = await fetch(`/api/file?path=${encodeURIComponent(meta.path)}`);
-      const source = await res.text();
-      // Markdown も HTML にして、HTML と同じ iframe・同じ検索で扱う
-      const html = /\.md$/i.test(meta.path) ? markdownToHtml(source) : source;
-      return { path: meta.relativePath, absolutePath: meta.path, source, html, text: htmlToText(html) };
-    }),
-  );
-}
 
 export function Viewer() {
   const [folder, setFolder] = useState<string | null>(null);
