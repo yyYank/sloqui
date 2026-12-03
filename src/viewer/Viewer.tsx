@@ -1,10 +1,26 @@
-import { type DragEvent, useState } from "react";
-import { collectHtmlFiles, type EntryLike, type HtmlFile } from "./collectHtmlFiles";
+import { type DragEvent, useMemo, useState } from "react";
+import { collectHtmlFiles, type EntryLike } from "./collectHtmlFiles";
+import { htmlToText } from "./htmlToText";
+import { searchDocs } from "./searchDocs";
+
+type Doc = {
+  path: string;
+  html: string;
+  text: string;
+};
+
+// 1 ファイルに出すヒット行の上限。多すぎると一覧が読めなくなる
+const MAX_HITS_SHOWN = 5;
 
 export function Viewer() {
-  const [files, setFiles] = useState<HtmlFile[]>([]);
-  const [selected, setSelected] = useState<{ path: string; html: string } | null>(null);
+  const [docs, setDocs] = useState<Doc[]>([]);
+  const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [pathQuery, setPathQuery] = useState("");
+  const [keyword, setKeyword] = useState("");
+
+  const results = useMemo(() => searchDocs(docs, { path: pathQuery, keyword }), [docs, pathQuery, keyword]);
+  const selected = docs.find((doc) => doc.path === selectedPath);
 
   async function handleDrop(e: DragEvent) {
     e.preventDefault();
@@ -13,16 +29,16 @@ export function Viewer() {
     const entries = Array.from(e.dataTransfer.items)
       .map((item) => item.webkitGetAsEntry())
       .filter((entry) => entry !== null) as unknown as EntryLike[];
-    const collected = await collectHtmlFiles(entries);
-    setFiles(collected);
-    setSelected(null);
-    if (collected[0]) {
-      await open(collected[0]);
-    }
-  }
-
-  async function open(file: HtmlFile) {
-    setSelected({ path: file.path, html: await file.file.text() });
+    const files = await collectHtmlFiles(entries);
+    // キーワード検索ですぐ絞り込めるよう、ドロップした時点で全ファイルを読んでおく
+    const loaded = await Promise.all(
+      files.map(async (file) => {
+        const html = await file.file.text();
+        return { path: file.path, html, text: htmlToText(html) };
+      }),
+    );
+    setDocs(loaded);
+    setSelectedPath(loaded[0]?.path ?? null);
   }
 
   return (
@@ -36,22 +52,55 @@ export function Viewer() {
       onDrop={handleDrop}
     >
       <nav className="file-list">
-        {files.length === 0 ? (
+        {docs.length === 0 ? (
           <p className="hint">HTML の入ったフォルダをドロップしてください</p>
         ) : (
-          <ul>
-            {files.map((file) => (
-              <li key={file.path}>
-                <button
-                  type="button"
-                  className={file.path === selected?.path ? "active" : ""}
-                  onClick={() => open(file)}
-                >
-                  {file.path}
-                </button>
-              </li>
-            ))}
-          </ul>
+          <>
+            <div className="search">
+              <input
+                type="search"
+                placeholder="path で絞り込む"
+                value={pathQuery}
+                onChange={(e) => setPathQuery(e.target.value)}
+              />
+              <input
+                type="search"
+                placeholder="キーワードで検索"
+                value={keyword}
+                onChange={(e) => setKeyword(e.target.value)}
+              />
+              <p className="hint">
+                {results.length} / {docs.length} 件
+              </p>
+            </div>
+            <ul>
+              {results.map((result) => (
+                <li key={result.path}>
+                  <button
+                    type="button"
+                    className={result.path === selectedPath ? "active" : ""}
+                    onClick={() => setSelectedPath(result.path)}
+                  >
+                    {result.path}
+                    {result.hits.length > 0 && <span className="hit-count">{result.hits.length}</span>}
+                  </button>
+                  {result.hits.length > 0 && (
+                    <ul className="hits">
+                      {result.hits.slice(0, MAX_HITS_SHOWN).map((hit) => (
+                        <li key={hit.lineNumber}>
+                          <span className="line-number">{hit.lineNumber}</span>
+                          {hit.line}
+                        </li>
+                      ))}
+                      {result.hits.length > MAX_HITS_SHOWN && (
+                        <li className="hint">ほか {result.hits.length - MAX_HITS_SHOWN} 行</li>
+                      )}
+                    </ul>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </nav>
       {selected ? (
