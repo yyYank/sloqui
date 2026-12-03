@@ -67,7 +67,10 @@ export function Panes({ left, center, right }: Props) {
       {layout.leftOpen ? (
         <div className="pane pane-left">
           <div className="pane-header">
-            <span>ファイル</span>
+            <span className="brand">
+              <img src="/favicon.png" alt="" width={16} height={16} />
+              sloqui
+            </span>
             <button type="button" onClick={() => setOpen("left", false)} title="ファイル一覧を畳む">
               <PanelLeftClose size={16} />
             </button>

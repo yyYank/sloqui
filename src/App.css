@@ -603,3 +603,17 @@ textarea {
     border-color 0.15s,
     color 0.15s;
 }
+
+/* 左上のロゴ。表示の邪魔をしないよう、ボタンと同じくらいのさりげなさにする */
+.brand {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.brand img {
+  border-radius: 4px;
+}
