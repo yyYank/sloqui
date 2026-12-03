@@ -1,15 +1,19 @@
 import { readFile, stat } from "node:fs/promises";
-import { resolve } from "node:path";
+import { basename, resolve } from "node:path";
 import { Hono } from "hono";
 import { csrf } from "hono/csrf";
 import { completeDir } from "./folder/completeDir";
 import { expandHome } from "./folder/expandHome";
 import { type DocMeta, scanFolder } from "./folder/scanFolder";
+import { findSessions, type SessionRoots } from "./sessions/findSessions";
 import type { JsonFolderStore } from "./store/folderStore";
+import type { JsonSessionStore } from "./store/sessionStore";
 
 export type AppDeps = {
   home: string;
   folderStore: Pick<JsonFolderStore, "get" | "set">;
+  sessionStore: Pick<JsonSessionStore, "get" | "set">;
+  sessionRoots: SessionRoots;
 };
 
 export function createApp(deps: AppDeps) {
@@ -59,6 +63,37 @@ export function createApp(deps: AppDeps) {
       return c.json({ error: "ファイルが見つかりません" }, 404);
     }
     return c.text(await readFile(path, "utf8"));
+  });
+
+  const isListed = (path: unknown): path is string => typeof path === "string" && docs.some((d) => d.path === path);
+
+  // そのファイルを書いたセッションの候補と、選んであるセッションを返す
+  app.get("/api/sessions", async (c) => {
+    const path = c.req.query("path");
+    if (!isListed(path)) {
+      return c.json({ error: "ファイルが見つかりません" }, 404);
+    }
+    const [linked, candidates] = await Promise.all([
+      deps.sessionStore.get(path),
+      findSessions(basename(path), deps.sessionRoots),
+    ]);
+    return c.json({ linked, candidates });
+  });
+
+  // あとでこのセッションの cwd でエージェントを動かすので、cwd は画面から受け取らず、候補の中から取る
+  app.put("/api/sessions/link", async (c) => {
+    const body = await c.req.json<{ path?: unknown; agent?: unknown; sessionId?: unknown }>();
+    if (!isListed(body.path)) {
+      return c.json({ error: "ファイルが見つかりません" }, 404);
+    }
+    const candidates = await findSessions(basename(body.path), deps.sessionRoots);
+    const chosen = candidates.find((s) => s.agent === body.agent && s.sessionId === body.sessionId);
+    if (!chosen) {
+      return c.json({ error: "そのセッションは候補にありません" }, 400);
+    }
+    const link = { agent: chosen.agent, sessionId: chosen.sessionId, cwd: chosen.cwd };
+    await deps.sessionStore.set(body.path, link);
+    return c.json({ linked: link });
   });
 
   return app;

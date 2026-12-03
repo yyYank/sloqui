@@ -3,11 +3,19 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { createApp } from "./app";
 import { JsonFolderStore } from "./store/folderStore";
+import { JsonSessionStore } from "./store/sessionStore";
 
 const port = 15176;
-const folderStore = new JsonFolderStore(join(process.cwd(), "data", "folder.json"));
+const dataDir = join(process.cwd(), "data");
+
+const app = createApp({
+  home: homedir(),
+  folderStore: new JsonFolderStore(join(dataDir, "folder.json")),
+  sessionStore: new JsonSessionStore(join(dataDir, "sessions.json")),
+  sessionRoots: { claude: join(homedir(), ".claude", "projects"), codex: join(homedir(), ".codex", "sessions") },
+});
 
 // 手元のブラウザからだけ使うので、同じ LAN のほかの端末からはつながらないようにする
-serve({ fetch: createApp({ home: homedir(), folderStore }).fetch, port, hostname: "127.0.0.1" }, () => {
+serve({ fetch: app.fetch, port, hostname: "127.0.0.1" }, () => {
   console.log(`sloqui server listening on http://127.0.0.1:${port}`);
 });

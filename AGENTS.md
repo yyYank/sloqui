@@ -6,7 +6,7 @@ sloqui で作業するエージェント向けの決めごとです。目指す�
 
 - `server/`：Hono の API サーバー（ポート 15176）。`server/index.ts` が起動を受け持つ
 - `src/`：React + Vite の画面（ポート 15175、`/api` は 15176 へ転送）
-- `data/`：保存先の JSON ファイル（最後に開いたフォルダ）。git 管理外
+- `data/`：保存先の JSON ファイル（最後に開いたフォルダ・ファイルごとに選んだセッション）。git 管理外
 - ポートはほかのツール（gh-chillbox・reloqui など）と重ならないように 15xxx から選んでいる。3000 番台は使わない
 
 ### ディレクトリの分け方
@@ -19,6 +19,8 @@ sloqui で作業するエージェント向けの決めごとです。目指す�
 - `src/markdown/`：md を HTML にする
 - `src/slides/`：md を Marp のスライドにする
 - `src/prompt/`：表示した場所を元の行に戻し、コメントからエージェントへのプロンプトを作る
+- `src/session/`：ファイルを書いたセッションを選ぶ
+- `server/sessions/`：Claude Code（`~/.claude/projects`）・Codex（`~/.codex/sessions`）の記録から、ファイルを書いたセッションを探す。rg が要る
 - `server/folder/`：フォルダの補完と読み込み
 - `server/store/`：`data/` への保存
 

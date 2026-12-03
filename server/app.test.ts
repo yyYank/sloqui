@@ -4,10 +4,16 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApp as createRawApp } from "./app";
 import { JsonFolderStore } from "./store/folderStore";
+import { JsonSessionStore } from "./store/sessionStore";
 
 // 画面からのリクエストと同じく、同じ origin から送ったことを示すヘッダーを付けて呼ぶ
 function createApp(home: string) {
-  const app = createRawApp({ home, folderStore: new JsonFolderStore(join(home, "data", "folder.json")) });
+  const app = createRawApp({
+    home,
+    folderStore: new JsonFolderStore(join(home, "data", "folder.json")),
+    sessionStore: new JsonSessionStore(join(home, "data", "sessions.json")),
+    sessionRoots: { claude: join(home, ".claude", "projects"), codex: join(home, ".codex", "sessions") },
+  });
   return {
     request: (path: string, init: RequestInit = {}) =>
       app.request(path, {
@@ -111,5 +117,86 @@ describe("app", () => {
     const res = await app.request(`/api/file?path=${encodeURIComponent(join(home, "secret.md"))}`);
 
     expect(res.status).toBe(404);
+  });
+});
+
+describe("app のセッション", () => {
+  let home: string;
+  let plan: string;
+
+  beforeEach(async () => {
+    home = await mkdtemp(join(tmpdir(), "sloqui-app-sessions-"));
+    await mkdir(join(home, "work"));
+    plan = join(home, "work", "plan.md");
+    await writeFile(plan, "# 計画");
+    await mkdir(join(home, ".claude", "projects", "-repo"), { recursive: true });
+    const write = {
+      type: "assistant",
+      sessionId: "s1",
+      cwd: "/repo",
+      timestamp: "2026-12-02T00:00:00.000Z",
+      message: { content: [{ type: "tool_use", name: "Write", input: { file_path: "/repo/plan.md", content: "x" } }] },
+    };
+    await writeFile(join(home, ".claude", "projects", "-repo", "s1.jsonl"), `${JSON.stringify(write)}\n`);
+  });
+
+  afterEach(async () => {
+    await rm(home, { recursive: true, force: true });
+  });
+
+  async function openWork() {
+    const app = createApp(home);
+    await postFolder(app, "~/work");
+    return app;
+  }
+
+  function link(app: ReturnType<typeof createApp>, body: unknown) {
+    return app.request("/api/sessions/link", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  }
+
+  // 一覧にあるファイルについて、そのファイルを書いたセッションの候補を返す
+  it("GET /api/sessions で、ファイルを書いたセッションの候補を返す", async () => {
+    const app = await openWork();
+
+    const res = await app.request(`/api/sessions?path=${encodeURIComponent(plan)}`);
+
+    expect(await res.json()).toEqual({
+      linked: null,
+      candidates: [
+        { agent: "claude", sessionId: "s1", cwd: "/repo", lastMentionedAt: "2026-12-02T00:00:00.000Z", wrote: true },
+      ],
+    });
+  });
+
+  it("GET /api/sessions は、一覧にないファイルを 404 にする", async () => {
+    const app = await openWork();
+
+    const res = await app.request(`/api/sessions?path=${encodeURIComponent(join(home, "other.md"))}`);
+
+    expect(res.status).toBe(404);
+  });
+
+  // 選んだセッションを覚え、次からはつながった状態で返す
+  it("PUT /api/sessions/link で選んだセッションを覚える", async () => {
+    const app = await openWork();
+
+    const res = await link(app, { path: plan, agent: "claude", sessionId: "s1" });
+
+    expect(res.status).toBe(200);
+    const body = await (await app.request(`/api/sessions?path=${encodeURIComponent(plan)}`)).json();
+    expect(body.linked).toEqual({ agent: "claude", sessionId: "s1", cwd: "/repo" });
+  });
+
+  // あとでこのセッションの cwd でエージェントを動かすので、候補にないセッションや cwd は受け付けない
+  it("候補にないセッションは 400 にする", async () => {
+    const app = await openWork();
+
+    const res = await link(app, { path: plan, agent: "claude", sessionId: "other", cwd: "/" });
+
+    expect(res.status).toBe(400);
   });
 });

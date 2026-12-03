@@ -5,6 +5,7 @@ import { markdownToHtml } from "../markdown/markdownToHtml";
 import { type Comment, CommentPanel, type PickedLine } from "../prompt/CommentPanel";
 import { Preview } from "./Preview";
 import { searchDocs } from "../search/searchDocs";
+import { SessionPicker } from "../session/SessionPicker";
 
 type DocMeta = {
   path: string;
@@ -159,14 +160,17 @@ export function Viewer() {
       ) : (
         <div className="preview empty" />
       )}
-      <CommentPanel
-        picked={picked}
-        comments={comments}
-        onAdd={addComment}
-        onCancel={() => setPicked(null)}
-        onRemove={(id) => setComments((current) => current.filter((c) => c.id !== id))}
-        onClear={() => setComments([])}
-      />
+      <div className="side-panel">
+        {selected && <SessionPicker key={selected.absolutePath} path={selected.absolutePath} />}
+        <CommentPanel
+          picked={picked}
+          comments={comments}
+          onAdd={addComment}
+          onCancel={() => setPicked(null)}
+          onRemove={(id) => setComments((current) => current.filter((c) => c.id !== id))}
+          onClear={() => setComments([])}
+        />
+      </div>
     </div>
   );
 }

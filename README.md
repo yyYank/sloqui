@@ -38,6 +38,12 @@ Features
 
 計画書や設計書などのドキュメントを主な対象とし、コード、差分、レポートなど、さまざまな情報を扱うインターフェースへの拡張も視野に入れています。
 
+Requirements
+
+* Node.js 25
+* pnpm 9
+* ripgrep（`rg`）— ドキュメントを書いた Claude Code・Codex のセッションを探すのに使います
+
 Inspiration
 
 * Difit — Gitの差分を視覚的に確認し、コメントをAI向けの指示へ変換するアプローチ。
