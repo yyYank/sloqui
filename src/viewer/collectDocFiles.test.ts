@@ -30,25 +30,31 @@ function dirEntry(fullPath: string, children: EntryLike[], batchSize = 100): Dir
 }
 
 describe("collectDocFiles", () => {
-  // フォルダの中を下の階層までたどり、HTML だけをパス順に集める
-  it("入れ子のフォルダから HTML だけをパス順に集める", async () => {
+  // フォルダの中を下の階層までたどり、HTML と Markdown だけをパス順に集める
+  it("入れ子のフォルダから HTML と Markdown だけをパス順に集める", async () => {
     const root = dirEntry("/work", [
       fileEntry("/work/b.html"),
       fileEntry("/work/data.csv"),
       dirEntry("/work/2026-12-02", [fileEntry("/work/2026-12-02/event.HTM"), fileEntry("/work/2026-12-02/run.py")]),
       fileEntry("/work/a.html"),
+      fileEntry("/work/plan.MD"),
     ]);
 
     const files = await collectDocFiles([root]);
 
-    expect(files.map((f) => f.path)).toEqual(["work/2026-12-02/event.HTM", "work/a.html", "work/b.html"]);
+    expect(files.map((f) => f.path)).toEqual([
+      "work/2026-12-02/event.HTM",
+      "work/a.html",
+      "work/b.html",
+      "work/plan.MD",
+    ]);
   });
 
   // フォルダでなくファイルを直接ドロップしても読める
-  it("直接ドロップされた HTML ファイルも集める", async () => {
-    const files = await collectDocFiles([fileEntry("/single.html"), fileEntry("/note.md")]);
+  it("直接ドロップされたファイルも集める", async () => {
+    const files = await collectDocFiles([fileEntry("/single.html"), fileEntry("/note.md"), fileEntry("/note.txt")]);
 
-    expect(files.map((f) => f.path)).toEqual(["single.html"]);
+    expect(files.map((f) => f.path)).toEqual(["note.md", "single.html"]);
   });
 
   // readEntries を 1 回しか呼ばないと、大きなフォルダの途中までしか読めない

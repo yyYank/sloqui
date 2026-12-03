@@ -32,7 +32,7 @@ export async function collectDocFiles(entries: EntryLike[]): Promise<DocFile[]> 
 
 async function walk(entry: EntryLike): Promise<DocFile[]> {
   if (entry.isFile) {
-    if (!/\.html?$/i.test(entry.fullPath)) {
+    if (!/\.(html?|md)$/i.test(entry.fullPath)) {
       return [];
     }
     const file = await new Promise<File>((resolve, reject) => entry.file(resolve, reject));

@@ -1,6 +1,7 @@
 import { type DragEvent, useMemo, useState } from "react";
 import { collectDocFiles, type EntryLike } from "./collectDocFiles";
 import { htmlToText } from "./htmlToText";
+import { markdownToHtml } from "./markdownToHtml";
 import { searchDocs } from "./searchDocs";
 
 type Doc = {
@@ -33,7 +34,9 @@ export function Viewer() {
     // キーワード検索ですぐ絞り込めるよう、ドロップした時点で全ファイルを読んでおく
     const loaded = await Promise.all(
       files.map(async (file) => {
-        const html = await file.file.text();
+        const source = await file.file.text();
+        // Markdown も HTML にして、HTML と同じ iframe・同じ検索で扱う
+        const html = /\.md$/i.test(file.path) ? markdownToHtml(source) : source;
         return { path: file.path, html, text: htmlToText(html) };
       }),
     );
@@ -53,7 +56,7 @@ export function Viewer() {
     >
       <nav className="file-list">
         {docs.length === 0 ? (
-          <p className="hint">HTML の入ったフォルダをドロップしてください</p>
+          <p className="hint">HTML や Markdown の入ったフォルダをドロップしてください</p>
         ) : (
           <>
             <div className="search">
