@@ -699,3 +699,32 @@ textarea {
 .analysis .group-paths a:hover {
   color: var(--accent);
 }
+
+.session-id {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin-top: 2px;
+  font-size: 12px;
+}
+
+.session-id code {
+  color: var(--text-muted);
+}
+
+.session-id button {
+  display: inline-flex;
+  padding: 2px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.session-id button:hover,
+.session-id button:focus-visible {
+  background: var(--surface-alt);
+  color: var(--accent);
+  outline: none;
+}
