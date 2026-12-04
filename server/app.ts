@@ -7,6 +7,7 @@ import { expandHome } from "./folder/expandHome";
 import { type DocMeta, scanFolder } from "./folder/scanFolder";
 import type { Slopper } from "./slopper/slopper";
 import { type SlopperKind, type SlopperRoots, traceSloppers } from "./slopper/traceSloppers";
+import { type JsonCommentStore, parseComments } from "./store/commentStore";
 import type { JsonFolderStore } from "./store/folderStore";
 import type { JsonSessionStore } from "./store/sessionStore";
 
@@ -14,6 +15,7 @@ export type AppDeps = {
   home: string;
   folderStore: Pick<JsonFolderStore, "get" | "set">;
   sessionStore: Pick<JsonSessionStore, "get" | "set">;
+  commentStore: Pick<JsonCommentStore, "get" | "set">;
   sessionRoots: SlopperRoots;
   sloppers: Record<SlopperKind, Slopper>;
 };
@@ -96,6 +98,23 @@ export function createApp(deps: AppDeps) {
     const link = { agent: chosen.agent, sessionId: chosen.sessionId, cwd: chosen.cwd };
     await deps.sessionStore.set(body.path, link);
     return c.json({ linked: link });
+  });
+
+  // 一覧にあるファイルへのコメントと、Slopper との会話を返す
+  app.get("/api/comments", async (c) => {
+    return c.json({ comments: await deps.commentStore.get(docs.map((d) => d.path)) });
+  });
+
+  // 一覧にあるファイルの分を、画面のコメントで置き換える。一覧にないファイルへのコメントは捨てる
+  app.put("/api/comments", async (c) => {
+    const body = await c.req.json<{ comments?: unknown }>();
+    const comments = parseComments(body.comments);
+    if (!comments) {
+      return c.json({ error: "コメントの形が違います" }, 400);
+    }
+    const paths = docs.map((d) => d.path);
+    await deps.commentStore.set(paths, comments);
+    return c.json({ comments: await deps.commentStore.get(paths) });
   });
 
   // ファイルに選んであるセッションの Slopper に聞く。どのセッション・cwd で動かすかは、画面からは受け取らない

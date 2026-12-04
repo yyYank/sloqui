@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FolderInput } from "../folder/FolderInput";
 import { type Doc, type DocMeta, loadDocs } from "../folder/loadDocs";
 import { type Comment, CommentPanel, type PickedLine } from "../prompt/CommentPanel";
+import { fromSaved, type SavedComment, toSaved } from "../prompt/savedComments";
 import { initialPath } from "./initialPath";
 import { Panes } from "./Panes";
 import { Preview } from "./Preview";
@@ -25,6 +26,8 @@ export function Viewer() {
   const [picked, setPicked] = useState<PickedLine | null>(null);
   const [comments, setComments] = useState<Comment[]>([]);
   const nextCommentId = useRef(1);
+  // 保存してあるコメントを読み込むまでは、保存しない。空のまま保存して消してしまわないようにする
+  const commentsLoaded = useRef(false);
 
   const results = useMemo(() => searchDocs(docs, { path: pathQuery, keyword }), [docs, pathQuery, keyword]);
   const selected = docs.find((doc) => doc.path === selectedPath);
@@ -100,6 +103,10 @@ export function Viewer() {
     setDocs(loaded);
     const paths = loaded.map((doc) => doc.path);
     setSelectedPath((current) => initialPath(location.search, paths, current));
+    const saved: { comments: SavedComment[] } = await (await fetch("/api/comments")).json();
+    setComments(saved.comments.map(fromSaved));
+    nextCommentId.current = Math.max(0, ...saved.comments.map((c) => c.id)) + 1;
+    commentsLoaded.current = true;
     // ?path= は開いたときの 1 回だけ使う。フォルダを替えたときに前の指定が効かないよう、URL から消す
     if (location.search) {
       history.replaceState(null, "", location.pathname);
@@ -111,12 +118,32 @@ export function Viewer() {
     void fetch("/api/folder").then(show);
   }, []);
 
+  // コメントや Slopper の返事が変わるたびに保存し、読み込み直しても残るようにする
+  useEffect(() => {
+    if (!commentsLoaded.current) {
+      return;
+    }
+    void fetch("/api/comments", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ comments: comments.map(toSaved) }),
+    });
+  }, [comments]);
+
   function openFolder(path: string) {
+    // 別のフォルダのコメントを読み込むまでは、保存を止める。開けなかったときはフォルダが替わらないので元に戻す
+    const wasLoaded = commentsLoaded.current;
+    commentsLoaded.current = false;
     void fetch("/api/folder", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ path }),
-    }).then(show);
+    }).then((res) => {
+      if (!res.ok) {
+        commentsLoaded.current = wasLoaded;
+      }
+      return show(res);
+    });
   }
 
   return (

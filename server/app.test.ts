@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApp as createRawApp } from "./app";
+import { JsonCommentStore } from "./store/commentStore";
 import { JsonFolderStore } from "./store/folderStore";
 import type { Slopper } from "./slopper/slopper";
 import { JsonSessionStore } from "./store/sessionStore";
@@ -23,6 +24,7 @@ function createApp(
     home,
     folderStore: new JsonFolderStore(join(home, "data", "folder.json")),
     sessionStore: new JsonSessionStore(join(home, "data", "sessions.json")),
+    commentStore: new JsonCommentStore(join(home, "data", "comments.json")),
     sessionRoots: { claude: join(home, ".claude", "projects"), codex: join(home, ".codex", "sessions") },
     sloppers,
   });
@@ -309,5 +311,81 @@ describe("app の Slopper との会話", () => {
 
     expect(res.status).toBe(502);
     expect(await res.json()).toEqual({ error: "タイムアウトしました" });
+  });
+});
+
+describe("comments", () => {
+  let home: string;
+  let plan: string;
+
+  beforeEach(async () => {
+    home = await mkdtemp(join(tmpdir(), "sloqui-comments-"));
+    await mkdir(join(home, "work"));
+    plan = join(home, "work", "plan.md");
+    await writeFile(plan, "# 計画");
+    await writeFile(join(home, "secret.md"), "見せない");
+  });
+
+  afterEach(async () => {
+    await rm(home, { recursive: true, force: true });
+  });
+
+  function comment(absolutePath: string) {
+    return {
+      id: 1,
+      path: "plan.md",
+      absolutePath,
+      line: 1,
+      endLine: 1,
+      text: "# 計画",
+      body: "なぜ？",
+      messages: [
+        { from: "you", text: "なぜ？" },
+        { from: "slopper", text: "理由は…" },
+      ],
+    };
+  }
+
+  function put(app: ReturnType<typeof createApp>, body: unknown) {
+    return app.request("/api/comments", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  }
+
+  // 保存したコメントと会話を、画面を読み込み直したときに返す
+  it("PUT /api/comments で保存したものを GET /api/comments で返す", async () => {
+    const app = createApp(home);
+    await postFolder(app, "~/work");
+    await put(app, { comments: [comment(plan)] });
+
+    // 画面と同じく、読み込み直したらフォルダを開いてからコメントを取る
+    const reloaded = createApp(home);
+    await reloaded.request("/api/folder");
+    const res = await reloaded.request("/api/comments");
+
+    expect(await res.json()).toEqual({ comments: [comment(plan)] });
+  });
+
+  // 一覧にないファイルへのコメントは、保存先に書き込ませない
+  it("一覧にないファイルへのコメントは保存しない", async () => {
+    const app = createApp(home);
+    await postFolder(app, "~/work");
+    await put(app, { comments: [comment(plan), comment(join(home, "secret.md"))] });
+
+    const body = await (await app.request("/api/comments")).json();
+
+    expect(body).toEqual({ comments: [comment(plan)] });
+  });
+
+  // 形の違う値は 400 にして、保存してあるものを壊さない
+  it("形が違えば 400 にする", async () => {
+    const app = createApp(home);
+    await postFolder(app, "~/work");
+
+    const res = await put(app, { comments: [{ id: "x" }] });
+
+    expect(res.status).toBe(400);
   });
 });
