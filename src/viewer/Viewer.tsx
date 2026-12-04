@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FolderInput } from "../folder/FolderInput";
 import { type Doc, type DocMeta, loadDocs } from "../folder/loadDocs";
 import { type Comment, CommentPanel, type PickedLine } from "../prompt/CommentPanel";
+import { commentsFor } from "../prompt/commentsFor";
 import { fromSaved, type SavedComment, toSaved } from "../prompt/savedComments";
 import { initialPath } from "./initialPath";
 import { Panes } from "./Panes";
@@ -32,12 +33,13 @@ export function Viewer() {
   const results = useMemo(() => searchDocs(docs, { path: pathQuery, keyword }), [docs, pathQuery, keyword]);
   const selected = docs.find((doc) => doc.path === selectedPath);
 
-  const highlights = useMemo(
-    () =>
-      comments
-        .filter((c) => c.absolutePath === selected?.absolutePath)
-        .map(({ line, endLine, text }) => ({ line, endLine, text })),
+  const shownComments = useMemo(
+    () => commentsFor(comments, selected?.absolutePath),
     [comments, selected?.absolutePath],
+  );
+  const highlights = useMemo(
+    () => shownComments.map(({ line, endLine, text }) => ({ line, endLine, text })),
+    [shownComments],
   );
 
   const pick = useCallback(
@@ -230,11 +232,11 @@ export function Viewer() {
           {selected && <SlopperPicker key={selected.absolutePath} path={selected.absolutePath} />}
           <CommentPanel
             picked={picked}
-            comments={comments}
+            comments={shownComments}
             onAdd={addComment}
             onCancel={() => setPicked(null)}
             onRemove={(id) => setComments((current) => current.filter((c) => c.id !== id))}
-            onClear={() => setComments([])}
+            onClear={() => setComments((current) => current.filter((c) => c.absolutePath !== selected?.absolutePath))}
             onAsk={askSlopper}
           />
         </div>
