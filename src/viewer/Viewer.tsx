@@ -7,6 +7,7 @@ import { commentsFor } from "../prompt/commentsFor";
 import { fromSaved, type SavedComment, toSaved } from "../prompt/savedComments";
 import { CopyButton } from "../clipboard/CopyButton";
 import { initialPath } from "./initialPath";
+import { initialQuery, viewerUrl } from "./viewerUrl";
 import { Panes } from "./Panes";
 import { Preview } from "./Preview";
 import { searchDocs } from "../search/searchDocs";
@@ -23,8 +24,9 @@ export function Viewer() {
   const [error, setError] = useState<string | null>(null);
   const [docs, setDocs] = useState<Doc[]>([]);
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
-  const [pathQuery, setPathQuery] = useState("");
-  const [keyword, setKeyword] = useState("");
+  // 読み込み直しても、URL に残した検索の条件で表示する
+  const [pathQuery, setPathQuery] = useState(() => initialQuery(location.search).pathQuery);
+  const [keyword, setKeyword] = useState(() => initialQuery(location.search).keyword);
   const [picked, setPicked] = useState<PickedLine | null>(null);
   const [comments, setComments] = useState<Comment[]>([]);
   const nextCommentId = useRef(1);
@@ -110,11 +112,15 @@ export function Viewer() {
     setComments(saved.comments.map(fromSaved));
     nextCommentId.current = Math.max(0, ...saved.comments.map((c) => c.id)) + 1;
     commentsLoaded.current = true;
-    // ?path= は開いたときの 1 回だけ使う。フォルダを替えたときに前の指定が効かないよう、URL から消す
-    if (location.search) {
-      history.replaceState(null, "", location.pathname);
-    }
   }
+
+  // 選んでいる文書と検索の条件を URL に残し、読み込み直しても同じ表示に戻す。
+  // 一覧を読み込む前に URL を書き換えると ?path= が消えるので、読み込んでから残す
+  useEffect(() => {
+    if (docs.length > 0) {
+      history.replaceState(null, "", viewerUrl(location.pathname, { path: selectedPath, pathQuery, keyword }));
+    }
+  }, [docs.length, selectedPath, pathQuery, keyword]);
 
   // 画面を読み込み直しても、前に選んだフォルダを開く
   useEffect(() => {
