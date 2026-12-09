@@ -5,6 +5,7 @@ import { type Doc, type DocMeta, loadDocs } from "../folder/loadDocs";
 import { type Comment, CommentPanel, type PickedLine } from "../prompt/CommentPanel";
 import { commentsFor } from "../prompt/commentsFor";
 import { fromSaved, type SavedComment, toSaved } from "../prompt/savedComments";
+import { CopyButton } from "../clipboard/CopyButton";
 import { initialPath } from "./initialPath";
 import { Panes } from "./Panes";
 import { Preview } from "./Preview";
@@ -184,14 +185,20 @@ export function Viewer() {
               <ul>
                 {results.map((result) => (
                   <li key={result.path}>
-                    <button
-                      type="button"
-                      className={result.path === selectedPath ? "active" : ""}
-                      onClick={() => setSelectedPath(result.path)}
-                    >
-                      {result.path}
-                      {result.hits.length > 0 && <span className="hit-count">{result.hits.length}</span>}
-                    </button>
+                    <div className="file-row">
+                      <button
+                        type="button"
+                        className={result.path === selectedPath ? "active" : ""}
+                        onClick={() => setSelectedPath(result.path)}
+                      >
+                        {result.path}
+                        {result.hits.length > 0 && <span className="hit-count">{result.hits.length}</span>}
+                      </button>
+                      {/* 手元のエディタやエージェントに渡せるよう、選んでいる文書のフルパスをコピーできるようにする */}
+                      {result.path === selectedPath && selected && (
+                        <CopyButton text={selected.absolutePath} title="フルパスをコピー" />
+                      )}
+                    </div>
                     {result.hits.length > 0 && (
                       <ul className="hits">
                         {result.hits.slice(0, MAX_HITS_SHOWN).map((hit) => (

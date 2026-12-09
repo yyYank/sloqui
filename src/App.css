@@ -168,6 +168,19 @@ body.resizing iframe {
   color: var(--accent);
 }
 
+.file-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.file-list .file-row button[title] {
+  width: auto;
+  flex: none;
+  padding: 6px;
+  color: var(--text-muted);
+}
+
 .hint {
   color: var(--text-muted);
 }
