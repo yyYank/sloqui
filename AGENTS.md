@@ -61,7 +61,7 @@ pnpm build
 
 - ドキュメントを書いた Claude Code・Codex のセッションを Slopper と呼ぶ。`server/slopper/` の `ClaudeSlopper`・`CodexSlopper` が `ask(session, prompt)` を持つ
 - 最初は元のセッションを fork して話し、元の作業セッションには書き込まない。2 回目からは fork した先で続ける
-- 答えるだけにしてもらう。Claude Code は読み取りの道具（Read・Grep・Glob）だけを渡し、Codex は読み取り専用の sandbox で動かす
+- 答えるだけにしてもらう。Claude Code は読み取りの道具（Read・Grep・Glob）と WebSearch だけを渡し、Codex は読み取り専用の sandbox で動かす
 - 指示文は stdin で渡し、シェルは通さない。5 分でタイムアウトさせる
 - どのセッション・cwd で動かすかは画面から受け取らず、サーバーが記録から見つけた候補の中から取る
 

@@ -1,7 +1,9 @@
 import { ASK_TIMEOUT_MS, type Exec, type Slopper, withAnswerOnly } from "./slopper";
 
 // 調べて答えるのに要る、ファイルを書き換えない道具だけを渡す
-const READ_ONLY_TOOLS = "Read,Grep,Glob";
+const READ_ONLY_TOOLS = "Read,Grep,Glob,WebSearch";
+// -p では許可を求められないので、許可の要る WebSearch は先に許可しておく
+const PRE_ALLOWED_TOOLS = "WebSearch";
 
 type ClaudeResult = { result?: string; session_id?: string; is_error?: boolean };
 
@@ -14,7 +16,7 @@ export function createClaudeSlopper(exec: Exec): Slopper {
         : ["--resume", session.sessionId, "--fork-session"];
       const { stdout } = await exec(
         "claude",
-        ["-p", ...resume, "--output-format", "json", "--tools", READ_ONLY_TOOLS],
+        ["-p", ...resume, "--output-format", "json", "--tools", READ_ONLY_TOOLS, "--allowedTools", PRE_ALLOWED_TOOLS],
         // 指示文は stdin で渡す。argv に入れると - で始まる文がオプションと読まれる
         { cwd: session.cwd, stdin: withAnswerOnly(prompt), timeoutMs: ASK_TIMEOUT_MS },
       );

@@ -7,8 +7,8 @@ const reply = (result: string, sessionId: string) => ({
 });
 
 describe("ClaudeSlopper", () => {
-  // 最初は元のセッションを fork して話し、元の作業セッションには書き込まない
-  it("最初は元のセッションを fork し、読み取りの道具だけで答えてもらう", async () => {
+  // 最初は元のセッションを fork して話し、元の作業セッションには書き込まない。道具は読み取りと Web 検索だけ
+  it("最初は元のセッションを fork し、読み取りと Web 検索の道具だけで答えてもらう", async () => {
     const exec = vi.fn<Exec>().mockResolvedValue(reply("答えです", "forked-1"));
 
     const result = await createClaudeSlopper(exec).ask({ sessionId: "s1", cwd: "/repo" }, "質問");
@@ -16,7 +16,18 @@ describe("ClaudeSlopper", () => {
     expect(result).toEqual({ reply: "答えです", sessionId: "forked-1" });
     expect(exec).toHaveBeenCalledWith(
       "claude",
-      ["-p", "--resume", "s1", "--fork-session", "--output-format", "json", "--tools", "Read,Grep,Glob"],
+      [
+        "-p",
+        "--resume",
+        "s1",
+        "--fork-session",
+        "--output-format",
+        "json",
+        "--tools",
+        "Read,Grep,Glob,WebSearch",
+        "--allowedTools",
+        "WebSearch",
+      ],
       { cwd: "/repo", stdin: withAnswerOnly("質問"), timeoutMs: ASK_TIMEOUT_MS },
     );
   });
@@ -34,7 +45,9 @@ describe("ClaudeSlopper", () => {
       "--output-format",
       "json",
       "--tools",
-      "Read,Grep,Glob",
+      "Read,Grep,Glob,WebSearch",
+      "--allowedTools",
+      "WebSearch",
     ]);
   });
 
