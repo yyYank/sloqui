@@ -1,5 +1,5 @@
-import { Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
+import { CopyButton } from "../clipboard/CopyButton";
 
 type SlopperKind = "claude" | "codex";
 
@@ -25,21 +25,11 @@ function formatTime(iso: string): string {
 
 // 元の作業セッションの ID。手元で claude --resume などに使えるよう、全部をコピーできるようにする
 function OriginId({ id }: { id: string }) {
-  const [copied, setCopied] = useState(false);
-
-  async function copy() {
-    await navigator.clipboard.writeText(id);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
-  }
-
   return (
     <div className="session-id">
       <span className="session-heading">元のセッション ID</span>
       <code title={id}>{id.slice(0, 8)}…</code>
-      <button type="button" onClick={copy} title="元のセッション ID をコピー">
-        {copied ? <Check size={12} /> : <Copy size={12} />}
-      </button>
+      <CopyButton text={id} title="元のセッション ID をコピー" />
     </div>
   );
 }
