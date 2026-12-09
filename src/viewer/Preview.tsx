@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { annotateHtmlLines } from "../prompt/annotateHtmlLines";
 import { type HighlightMessage, type HighlightRange, type PickMessage, withLinePicker } from "../prompt/linePicker";
 import { isMarp, markdownToSlides } from "../slides/markdownToSlides";
+import { PREVIEW_SANDBOX } from "./previewSandbox";
 
 type Props = {
   path: string;
@@ -62,12 +63,11 @@ export function Preview({ path, source, html, onPick, highlights }: Props) {
           </button>
         </div>
       )}
-      {/* AI が書いた HTML は信用しない。allow-same-origin を付けないので、中のスクリプトは sloqui の画面や API に触れない */}
       <iframe
         ref={iframeRef}
         className="preview"
         title={path}
-        sandbox="allow-scripts"
+        sandbox={PREVIEW_SANDBOX}
         srcDoc={shown}
         // 表示を作り直すと印が消えるので、読み込み終わるたびに送り直す
         onLoad={sendHighlights}
