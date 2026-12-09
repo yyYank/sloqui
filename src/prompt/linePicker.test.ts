@@ -65,3 +65,34 @@ describe("差し込んだスクリプトのハイライト", () => {
     expect(marked()).toEqual([]);
   });
 });
+
+describe("差し込んだスクリプトのリンク", () => {
+  // 差し込んだスクリプトを本当に動かして、リンクを押したときの開き先を見る
+  async function clickLink(html: string) {
+    const specifier = "jsdom";
+    const { JSDOM } = (await import(specifier)) as {
+      JSDOM: new (html: string, options: { runScripts: "dangerously" }) => { window: Window & typeof globalThis };
+    };
+    const dom = new JSDOM(withLinePicker(html), { runScripts: "dangerously" });
+    // jsdom は画面を移れないので、移る前に止める
+    dom.window.addEventListener("click", (e) => e.preventDefault());
+    const link = dom.window.document.querySelector("a");
+    link?.click();
+    return link;
+  }
+
+  // iframe の中で開くと外のサイトは表示を断るので、HTML のリンクも新しいタブで開く
+  it("リンクを押すと新しいタブで開く", async () => {
+    const link = await clickLink('<body><p><a href="https://example.com/">外</a></p></body>');
+
+    expect(link?.getAttribute("target")).toBe("_blank");
+    expect(link?.getAttribute("rel")).toBe("noopener noreferrer");
+  });
+
+  // ページの中の見出しへ飛ぶリンクは、今の表示の中で動かす
+  it("# で始まるリンクは新しいタブにしない", async () => {
+    const link = await clickLink('<body><a href="#top">上へ</a></body>');
+
+    expect(link?.getAttribute("target")).toBeNull();
+  });
+});

@@ -43,6 +43,18 @@ function picker() {
     },
     true,
   );
+  // iframe の中で開くと外のサイトは表示を断るので、リンクは新しいタブで開く。ページ内の移動はそのまま
+  document.addEventListener(
+    "click",
+    (e) => {
+      const link = e.target instanceof Element ? e.target.closest("a[href]") : null;
+      if (link && !link.getAttribute("href")?.startsWith("#")) {
+        link.setAttribute("target", "_blank");
+        link.setAttribute("rel", "noopener noreferrer");
+      }
+    },
+    true,
+  );
   document.addEventListener(
     "click",
     (e) => {
