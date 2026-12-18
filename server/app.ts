@@ -1,7 +1,8 @@
-import { readFile, stat } from "node:fs/promises";
-import { basename, resolve } from "node:path";
+import { readFile, realpath, stat } from "node:fs/promises";
+import { basename, isAbsolute, join, relative, resolve } from "node:path";
 import { Hono } from "hono";
 import { csrf } from "hono/csrf";
+import { DUMP_PROMPT, dumpDocument, dumpFileName, saveDump } from "./dump/slopDump";
 import { completeDir } from "./folder/completeDir";
 import { expandHome } from "./folder/expandHome";
 import { type DocMeta, scanFolder } from "./folder/scanFolder";
@@ -19,6 +20,8 @@ export type AppDeps = {
   commentStore: Pick<JsonCommentStore, "get" | "set">;
   sessionRoots: SlopperRoots;
   sloppers: Record<SlopperKind, Slopper>;
+  // slop dump のファイル名と先頭に書く日時。テストで決めた日時にするため
+  now?: () => Date;
 };
 
 export function createApp(deps: AppDeps) {
@@ -151,6 +154,74 @@ export function createApp(deps: AppDeps) {
     } catch (error) {
       // 失敗は画面に出すだけでなく、サーバーのログにも残す
       console.error("[sloqui] Slopper への問い合わせに失敗しました", error);
+      return c.json({ error: error instanceof Error ? error.message : String(error) }, 502);
+    }
+  });
+
+  // 開いているフォルダかその下の、実在するフォルダだけを dump 先にする。それ以外は null
+  const dumpDir = async (dir: unknown): Promise<string | null> => {
+    const folder = await deps.folderStore.get();
+    if (typeof dir !== "string" || !folder) {
+      return null;
+    }
+    const target = resolve(expandHome(dir, deps.home));
+    // シンボリックリンクでフォルダの外へ出られないよう、実体の path で比べる
+    const [realFolder, realTarget] = await Promise.all([realpath(folder), realpath(target)]).catch(() => [null, null]);
+    const isDir = await stat(target).then(
+      (s) => s.isDirectory(),
+      () => false,
+    );
+    if (!realFolder || !realTarget || !isDir) {
+      return null;
+    }
+    const rel = relative(realFolder, realTarget);
+    return rel.startsWith("..") || isAbsolute(rel) ? null : target;
+  };
+
+  // 過去のセッションに引き継ぎの文書（slop dump）を書いてもらい、md として保存する。
+  // どのセッション・cwd で動かすかは画面から受け取らず、記録から見つけたセッションの中から取る
+  app.post("/api/dump", async (c) => {
+    const body = await c.req.json<{ agent?: unknown; sessionId?: unknown; dir?: unknown }>();
+    const dir = await dumpDir(body.dir);
+    if (!dir) {
+      return c.json({ error: "dump 先は、開いているフォルダかその下のフォルダにしてください" }, 400);
+    }
+    const sessions = typeof body.sessionId === "string" ? await listSessions(deps.sessionRoots, body.sessionId) : [];
+    const source = sessions.find((s) => s.agent === body.agent && s.sessionId === body.sessionId);
+    if (!source) {
+      return c.json({ error: "そのセッションは一覧にありません" }, 400);
+    }
+    const at = deps.now?.() ?? new Date();
+    const path = join(dir, dumpFileName(source.agent, source.sessionId, at));
+    // 先に確かめて、上書きになるときは CLI を動かさない
+    if (
+      await stat(path).then(
+        () => true,
+        () => false,
+      )
+    ) {
+      return c.json({ error: `同じ名前のファイルがあります: ${basename(path)}` }, 409);
+    }
+    try {
+      // 元の作業セッションには書き込まないよう、fork して頼む
+      const { reply, sessionId: forkedSessionId } = await deps.sloppers[source.agent].ask(
+        { sessionId: source.sessionId, cwd: source.cwd },
+        DUMP_PROMPT,
+      );
+      if (!(await saveDump(path, dumpDocument(source, at, reply)))) {
+        return c.json({ error: `同じ名前のファイルがあります: ${basename(path)}` }, 409);
+      }
+      // 続きの会話は、slop dump を書いた文脈が残る fork 先でする
+      await deps.sessionStore.set(path, {
+        agent: source.agent,
+        sessionId: source.sessionId,
+        cwd: source.cwd,
+        forkedSessionId,
+      });
+      return c.json({ path });
+    } catch (error) {
+      // 失敗は画面に出すだけでなく、サーバーのログにも残す
+      console.error("[sloqui] slop dump に失敗しました", error);
       return c.json({ error: error instanceof Error ? error.message : String(error) }, 502);
     }
   });

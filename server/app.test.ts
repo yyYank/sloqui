@@ -1,10 +1,11 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApp as createRawApp } from "./app";
 import { JsonCommentStore } from "./store/commentStore";
 import { JsonFolderStore } from "./store/folderStore";
+import { DUMP_PROMPT } from "./dump/slopDump";
 import { type Slopper, withAnswerOnly } from "./slopper/slopper";
 import { JsonSessionStore } from "./store/sessionStore";
 
@@ -19,8 +20,10 @@ function fakeSlopper(): Slopper {
 function createApp(
   home: string,
   sloppers: Record<"claude" | "codex", Slopper> = { claude: fakeSlopper(), codex: fakeSlopper() },
+  now?: () => Date,
 ) {
   const app = createRawApp({
+    ...(now && { now }),
     home,
     folderStore: new JsonFolderStore(join(home, "data", "folder.json")),
     sessionStore: new JsonSessionStore(join(home, "data", "sessions.json")),
@@ -251,6 +254,150 @@ describe("app の最近のセッション", () => {
     const res = await createApp(home).request(`/api/sessions/recent?query=${encodeURIComponent("出てこない語")}`);
 
     expect(await res.json()).toEqual({ sessions: [] });
+  });
+});
+
+describe("app の slop dump", () => {
+  let home: string;
+  let work: string;
+  let log: string;
+  const at = new Date(2026, 11, 18, 9, 5);
+  const dumpName = "slop-dump-claude-s1-20261218-0905.md";
+
+  beforeEach(async () => {
+    home = await mkdtemp(join(tmpdir(), "sloqui-app-dump-"));
+    work = join(home, "work");
+    await mkdir(join(work, "notes"), { recursive: true });
+    await mkdir(join(home, "outside"));
+    await mkdir(join(home, ".claude", "projects", "-repo"), { recursive: true });
+    log = join(home, ".claude", "projects", "-repo", "s1.jsonl");
+    await writeFile(
+      log,
+      `${JSON.stringify({ type: "user", sessionId: "s1", cwd: "/repo", message: { content: "作業" } })}\n`,
+    );
+  });
+
+  afterEach(async () => {
+    await rm(home, { recursive: true, force: true });
+  });
+
+  // 聞かれた内容を覚え、決まった返事をする Slopper
+  function recordingSlopper() {
+    const calls: { session: unknown; prompt: string }[] = [];
+    const slopper: Slopper = {
+      ask: async (session, prompt) => {
+        calls.push({ session, prompt });
+        return { reply: "# 引き継ぎ\n", sessionId: session.forkedSessionId ?? "forked-1" };
+      },
+    };
+    return { calls, sloppers: { claude: slopper, codex: slopper } };
+  }
+
+  async function openedApp(sloppers?: Record<"claude" | "codex", Slopper>) {
+    const app = createApp(home, sloppers, () => at);
+    await postFolder(app, "~/work");
+    return app;
+  }
+
+  function dump(app: ReturnType<typeof createApp>, body: unknown) {
+    return app.request("/api/dump", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  }
+
+  // 元のセッションを fork して引き継ぎを書いてもらい、先頭に元の情報を付けて、開いているフォルダに保存する
+  it("POST /api/dump で、slop dump を保存して path を返す", async () => {
+    const { calls, sloppers } = recordingSlopper();
+    const app = await openedApp(sloppers);
+
+    const res = await dump(app, { agent: "claude", sessionId: "s1", dir: "~/work" });
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ path: join(work, dumpName) });
+    expect(calls).toEqual([{ session: { sessionId: "s1", cwd: "/repo" }, prompt: DUMP_PROMPT }]);
+    expect(await readFile(join(work, dumpName), "utf8")).toBe(
+      "> slop dump：claude のセッション s1（cwd: /repo）から 2026-12-18 09:05 に作成\n\n# 引き継ぎ\n",
+    );
+  });
+
+  // 保存した md は一覧に出て、元のセッションと fork 先が対応として残る
+  it("保存した md は一覧に出て、元のセッションが話し相手になっている", async () => {
+    const app = await openedApp(recordingSlopper().sloppers);
+    await dump(app, { agent: "claude", sessionId: "s1", dir: join(work, "notes") });
+    const path = join(work, "notes", dumpName);
+
+    const folder = (await (await app.request("/api/folder")).json()) as { docs: { path: string }[] };
+    const sessions = (await (await app.request(`/api/sessions?path=${encodeURIComponent(path)}`)).json()) as {
+      linked: unknown;
+    };
+
+    expect(folder.docs.map((d) => d.path)).toContain(path);
+    expect(sessions.linked).toEqual({ agent: "claude", sessionId: "s1", cwd: "/repo", forkedSessionId: "forked-1" });
+  });
+
+  // slop dump について聞くと、slop dump を書いた fork 先で会話が続く
+  it("保存した md に聞くと、fork 先のセッションで続ける", async () => {
+    const { calls, sloppers } = recordingSlopper();
+    const app = await openedApp(sloppers);
+    await dump(app, { agent: "claude", sessionId: "s1", dir: "~/work" });
+    await app.request("/api/folder");
+
+    await app.request("/api/slopper/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path: join(work, dumpName), prompt: "続き" }),
+    });
+
+    expect(calls[1]?.session).toEqual({ sessionId: "s1", cwd: "/repo", forkedSessionId: "forked-1" });
+  });
+
+  // 一覧にないセッション・フォルダの外・実在しないフォルダは 400 にし、CLI を動かさない
+  it.each([
+    ["一覧にないセッション", { agent: "claude", sessionId: "nope", dir: "~/work" }],
+    ["エージェントの違い", { agent: "codex", sessionId: "s1", dir: "~/work" }],
+    ["開いているフォルダの外", { agent: "claude", sessionId: "s1", dir: "~/outside" }],
+    ["実在しないフォルダ", { agent: "claude", sessionId: "s1", dir: "~/work/none" }],
+  ])("%sは 400 にして CLI を動かさない", async (_label, body) => {
+    const { calls, sloppers } = recordingSlopper();
+    const app = await openedApp(sloppers);
+
+    const res = await dump(app, body);
+
+    expect(res.status).toBe(400);
+    expect(calls).toEqual([]);
+  });
+
+  // 同じ名前のファイルがあれば上書きしない
+  it("同じ名前のファイルがあれば上書きせず 409 にする", async () => {
+    await writeFile(join(work, dumpName), "前からある");
+    const { calls, sloppers } = recordingSlopper();
+    const app = await openedApp(sloppers);
+
+    const res = await dump(app, { agent: "claude", sessionId: "s1", dir: "~/work" });
+
+    expect(res.status).toBe(409);
+    expect(calls).toEqual([]);
+    expect(await readFile(join(work, dumpName), "utf8")).toBe("前からある");
+  });
+
+  // Slopper が失敗したら、ファイルも対応も残さず、元の記録も変えない
+  it("Slopper が失敗したら 502 にし、ファイルも対応も残さない", async () => {
+    const before = (await stat(log)).mtimeMs;
+    const failing: Slopper = {
+      ask: async () => {
+        throw new Error("タイムアウトしました");
+      },
+    };
+    const app = await openedApp({ claude: failing, codex: failing });
+
+    const res = await dump(app, { agent: "claude", sessionId: "s1", dir: "~/work" });
+
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: "タイムアウトしました" });
+    expect(await readdir(work)).toEqual(["notes"]);
+    expect((await stat(log)).mtimeMs).toBe(before);
   });
 });
 
