@@ -7,22 +7,30 @@ import type { SlopperRoots } from "./traceSloppers";
 
 const jsonl = (lines: unknown[]) => `${lines.map((l) => JSON.stringify(l)).join("\n")}\n`;
 
-// Claude Code の記録：コマンドの包みや isMeta の行のあとに、人間の指示の行がある
-function claudeLog(sessionId: string, cwd: string, prompt: string, reply = "了解です") {
+// Claude Code の記録：コマンドの包みや isMeta の行のあとに、人間の指示の行がある。
+// 実物と同じく、先頭の数行には timestamp がなく、人間の指示の行で初めて timestamp が出てくる
+function claudeLog(sessionId: string, cwd: string, prompt: string, startedAt?: Date) {
+  const timestamp = startedAt?.toISOString();
   return jsonl([
     { type: "permission-mode", sessionId },
     { type: "user", sessionId, cwd, isMeta: true, message: { role: "user", content: "<local-command-caveat>x" } },
     { type: "user", sessionId, cwd, message: { role: "user", content: "<command-name>/model</command-name>" } },
-    { type: "user", sessionId, cwd, message: { role: "user", content: prompt } },
-    { type: "assistant", sessionId, cwd, message: { role: "assistant", content: [{ type: "text", text: reply }] } },
+    { type: "user", sessionId, cwd, timestamp, message: { role: "user", content: prompt } },
+    {
+      type: "assistant",
+      sessionId,
+      cwd,
+      timestamp,
+      message: { role: "assistant", content: [{ type: "text", text: "了解です" }] },
+    },
     { type: "user", sessionId, cwd, message: { role: "user", content: "二つ目の指示" } },
   ]);
 }
 
-// Codex の記録：session_meta に id と cwd。人間の指示は event_msg の user_message
-function codexLog(id: string, cwd: string, prompt: string, source: unknown = "cli") {
+// Codex の記録：session_meta に id と cwd。人間の指示は event_msg の user_message。始めた日時は session_meta の timestamp
+function codexLog(id: string, cwd: string, prompt: string, source: unknown = "cli", startedAt?: Date) {
   return jsonl([
-    { type: "session_meta", payload: { id, cwd, source } },
+    { type: "session_meta", timestamp: startedAt?.toISOString(), payload: { id, cwd, source } },
     {
       type: "response_item",
       payload: { type: "message", role: "user", content: [{ type: "input_text", text: "# AGENTS.md instructions" }] },
@@ -37,7 +45,7 @@ describe("listSessions", () => {
   let base: string;
 
   // 記録の更新日時を決めて書く
-  async function put(path: string, text: string, mtime: string) {
+  async function put(path: string, text: string, mtime: string | Date) {
     await writeFile(path, text);
     await utimes(path, new Date(mtime), new Date(mtime));
   }
@@ -53,16 +61,16 @@ describe("listSessions", () => {
     await rm(base, { recursive: true, force: true });
   });
 
-  // Claude Code と Codex のセッションを、最後の日時の新しい順に混ぜて返す
+  // Claude Code と Codex のセッションを、最後の日時の新しい順に混ぜて返す。始めた日時は記録の中の最初の timestamp
   it("Claude Code と Codex のセッションを新しい順に返す", async () => {
     await put(
       join(roots.claude, "-work-app", "s1.jsonl"),
-      claudeLog("s1", "/work/app", "設計を考えて"),
+      claudeLog("s1", "/work/app", "設計を考えて", new Date("2026-12-02T00:30:00Z")),
       "2026-12-02T01:00:00Z",
     );
     await put(
       join(roots.codex, "2026", "12", "02", "rollout-c1.jsonl"),
-      codexLog("c1", "/work/api", "API を足して"),
+      codexLog("c1", "/work/api", "API を足して", "cli", new Date("2026-12-01T23:00:00Z")),
       "2026-12-02T02:00:00Z",
     );
 
@@ -72,6 +80,7 @@ describe("listSessions", () => {
         sessionId: "c1",
         cwd: "/work/api",
         firstPrompt: "API を足して",
+        startedAt: "2026-12-01T23:00:00.000Z",
         lastActiveAt: "2026-12-02T02:00:00.000Z",
       },
       {
@@ -79,6 +88,7 @@ describe("listSessions", () => {
         sessionId: "s1",
         cwd: "/work/app",
         firstPrompt: "設計を考えて",
+        startedAt: "2026-12-02T00:30:00.000Z",
         lastActiveAt: "2026-12-02T01:00:00.000Z",
       },
     ]);
@@ -190,6 +200,88 @@ describe("listSessions", () => {
 
   // 記録のフォルダがなければ、空の一覧にする
   it("記録のフォルダがなければ空を返す", async () => {
-    expect(await listSessions({ claude: join(base, "none1"), codex: join(base, "none2") })).toEqual({ sessions: [] });
+    expect(await listSessions({ claude: join(base, "none1"), codex: join(base, "none2") })).toEqual({
+      sessions: [],
+      months: [],
+    });
+  });
+
+  // 始めた日時と最後に動いた日時を決めて、セッションを置く（日時はローカルの時刻）
+  //   s1：11/30 23:59:59 に始め、12/3 まで続けた
+  //   s2：12/1 0:00 に始めた
+  //   s3：12/2 に始めた
+  //   c1：10/15 に始めた（Codex）
+  //   s4：始めた日時が取れない（timestamp がない）
+  async function putAcrossMonths() {
+    const claude = (id: string) => join(roots.claude, "-work-app", `${id}.jsonl`);
+    await put(
+      claude("s1"),
+      claudeLog("s1", "/work/app", "11 月の slop dump", new Date(2026, 10, 30, 23, 59, 59)),
+      new Date(2026, 11, 3, 9, 0, 0),
+    );
+    await put(
+      claude("s2"),
+      claudeLog("s2", "/work/app", "12 月の話", new Date(2026, 11, 1, 0, 0, 0)),
+      new Date(2026, 11, 1, 1, 0, 0),
+    );
+    await put(
+      claude("s3"),
+      claudeLog("s3", "/work/app", "12 月の slop dump", new Date(2026, 11, 2, 8, 0, 0)),
+      new Date(2026, 11, 2, 9, 0, 0),
+    );
+    await put(
+      join(roots.codex, "2026", "12", "02", "rollout-c1.jsonl"),
+      codexLog("c1", "/work/api", "10 月の slop dump", "cli", new Date(2026, 9, 15, 12, 0, 0)),
+      new Date(2026, 9, 15, 13, 0, 0),
+    );
+    await put(claude("s4"), claudeLog("s4", "/work/app", "日時のない記録"), new Date(2026, 11, 4, 9, 0, 0));
+  }
+
+  // 先頭に timestamp のない行が続いても、最初に出てくる timestamp を始めた日時にする
+  it("最初に出てくる timestamp を始めた日時にする", async () => {
+    await putAcrossMonths();
+
+    const { sessions } = await listSessions(roots);
+
+    expect(sessions.map((s) => [s.sessionId, s.startedAt])).toEqual([
+      ["s4", null],
+      ["s1", new Date(2026, 10, 30, 23, 59, 59).toISOString()],
+      ["s3", new Date(2026, 11, 2, 8, 0, 0).toISOString()],
+      ["s2", new Date(2026, 11, 1, 0, 0, 0).toISOString()],
+      ["c1", new Date(2026, 9, 15, 12, 0, 0).toISOString()],
+    ]);
+  });
+
+  // month を渡すと、その月に始めたセッションだけを、最後に動いた日時の新しい順に返す。
+  // 月の境目はローカルの時刻で区切り、先月に始めて今月も続けたセッションは先月に入る
+  it("month の月に始めたセッションに絞る", async () => {
+    await putAcrossMonths();
+
+    expect((await listSessions(roots, { month: "2026-12" })).sessions.map((s) => s.sessionId)).toEqual(["s3", "s2"]);
+    expect((await listSessions(roots, { month: "2026-11" })).sessions.map((s) => s.sessionId)).toEqual(["s1"]);
+  });
+
+  // month と query を両方渡すと、両方に当てはまるものだけを返す
+  it("month と query の両方に当てはまるものに絞る", async () => {
+    await putAcrossMonths();
+
+    const { sessions } = await listSessions(roots, { query: "slop dump", month: "2026-12" });
+
+    expect(sessions.map((s) => s.sessionId)).toEqual(["s3"]);
+  });
+
+  // months はセッションを始めた月を新しい順に重複なく返し、month を渡しても減らない
+  it("始めた月を新しい順に返し、month では減らさない", async () => {
+    await putAcrossMonths();
+
+    expect((await listSessions(roots)).months).toEqual(["2026-12", "2026-11", "2026-10"]);
+    expect((await listSessions(roots, { month: "2026-11" })).months).toEqual(["2026-12", "2026-11", "2026-10"]);
+  });
+
+  // query があれば、months はその語が出てくる記録の月だけにする
+  it("query があれば、その語が出てくる記録の月だけを返す", async () => {
+    await putAcrossMonths();
+
+    expect((await listSessions(roots, { query: "12 月" })).months).toEqual(["2026-12"]);
   });
 });

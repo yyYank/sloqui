@@ -282,7 +282,29 @@ describe("app の最近のセッション", () => {
   it("query の語が出てこなければ空を返す", async () => {
     const res = await createApp(home).request(`/api/sessions/recent?query=${encodeURIComponent("出てこない語")}`);
 
-    expect(await res.json()).toEqual({ sessions: [] });
+    expect(await res.json()).toEqual({ sessions: [], months: [] });
+  });
+
+  // month でセッションを始めた月に絞り、応答にセッションを始めた月の一覧を載せる
+  it("GET /api/sessions/recent で、始めた月に絞り、始めた月の一覧を返す", async () => {
+    const timestamp = new Date(2026, 11, 18, 9, 0).toISOString();
+    await writeFile(
+      join(home, ".claude", "projects", "-repo", "s1.jsonl"),
+      `${JSON.stringify({ type: "user", sessionId: "s1", cwd: "/repo", timestamp, message: { content: "指示" } })}\n`,
+    );
+
+    const res = await createApp(home).request("/api/sessions/recent?month=2026-12");
+
+    const body = (await res.json()) as { sessions: { sessionId: string }[]; months: string[] };
+    expect(body.sessions.map((s) => s.sessionId)).toEqual(["s1"]);
+    expect(body.months).toEqual(["2026-12"]);
+  });
+
+  // YYYY-MM の形でない month は 400 にする
+  it.each(["2026-1", "2026-13", "202612", "2026-12-01"])("month=%s は 400 にする", async (month) => {
+    const res = await createApp(home).request(`/api/sessions/recent?month=${month}`);
+
+    expect(res.status).toBe(400);
   });
 });
 

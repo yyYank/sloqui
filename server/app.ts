@@ -6,7 +6,7 @@ import { DUMP_PROMPT, dumpDocument, dumpFileName, dumpFilePrompt, saveDump } fro
 import { completeDir } from "./folder/completeDir";
 import { expandHome } from "./folder/expandHome";
 import { type DocMeta, scanFolder } from "./folder/scanFolder";
-import { listSessions } from "./slopper/listSessions";
+import { listSessions, MONTH_PATTERN } from "./slopper/listSessions";
 import { previewSession } from "./slopper/sessionPreview";
 import { type Slopper, withAnswerOnly } from "./slopper/slopper";
 import { type SlopperKind, type SlopperRoots, traceSloppers } from "./slopper/traceSloppers";
@@ -78,10 +78,14 @@ export function createApp(deps: AppDeps) {
 
   const isListed = (path: unknown): path is string => typeof path === "string" && docs.some((d) => d.path === path);
 
-  // slop dump の元に選べる、最近のセッションを返す。query があれば、その語が記録に出てくるものに絞る
+  // slop dump の元に選べる、最近のセッションと記録がある月を返す。
+  // query があれば、その語が記録に出てくるものに絞る。month（YYYY-MM）があれば、その月に最後に動いたものに絞る
   app.get("/api/sessions/recent", async (c) => {
-    const { sessions } = await listSessions(deps.sessionRoots, { query: c.req.query("query") || undefined });
-    return c.json({ sessions });
+    const month = c.req.query("month") || undefined;
+    if (month && !MONTH_PATTERN.test(month)) {
+      return c.json({ error: "month は YYYY-MM の形で渡してください" }, 400);
+    }
+    return c.json(await listSessions(deps.sessionRoots, { query: c.req.query("query") || undefined, month }));
   });
 
   // slop dump の前に中身を確かめられるよう、選んだセッションの指示と応答を返す。記録の path は画面から受け取らない
