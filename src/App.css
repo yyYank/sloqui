@@ -852,18 +852,21 @@ textarea {
 }
 
 /* slop dump の前に、選んだセッションの会話を確かめるダイアログ */
+/* 一覧を押せるよう、画面の右側に置き、背景は覆わない */
 .session-preview {
-  width: min(720px, 90vw);
-  max-height: 85vh;
+  position: fixed;
+  inset: 16px 16px 16px auto;
+  z-index: 10;
+  width: 50vw;
+  max-height: none;
+  margin: 0;
   padding: 0;
+  overflow-y: auto;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 15%);
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface);
   color: var(--text);
-}
-
-.session-preview::backdrop {
-  background: rgb(0 0 0 / 30%);
 }
 
 .session-preview header {

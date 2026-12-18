@@ -1,4 +1,4 @@
-import { type MouseEvent, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { highlight } from "./highlight";
 import { type SessionSummary, sessionRow } from "./sessionRow";
 
@@ -57,8 +57,17 @@ export function SessionPreviewDialog({ session, query, onClose }: Props) {
   const [error, setError] = useState<string | null>(null);
   const row = sessionRow(session);
 
+  // 一覧を順に押しながら見比べられるよう、画面を覆わないモーダルでない形で開く。
+  // モーダルでない dialog は Esc で閉じないので、自分で閉じる
   useEffect(() => {
-    dialog.current?.showModal();
+    dialog.current?.show();
+    const closeOnEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        dialog.current?.close();
+      }
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
   }, []);
 
   useEffect(() => {
@@ -85,16 +94,8 @@ export function SessionPreviewDialog({ session, query, onClose }: Props) {
     };
   }, [session.agent, session.sessionId]);
 
-  // ダイアログの外（背景）を押したら閉じる
-  function closeOnBackdrop(e: MouseEvent<HTMLDialogElement>) {
-    if (e.target === dialog.current) {
-      dialog.current?.close();
-    }
-  }
-
   return (
-    // Esc では dialog が閉じて close が届く
-    <dialog ref={dialog} className="session-preview" onClose={onClose} onClick={closeOnBackdrop}>
+    <dialog ref={dialog} className="session-preview" onClose={onClose}>
       <header>
         <div>
           <strong>

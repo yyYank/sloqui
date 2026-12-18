@@ -137,14 +137,9 @@ export function SlopDump({ folder, onDumped }: Props) {
             {pending ? "slop dump を書いてもらっています…（数分かかることがあります）" : "slop dump する"}
           </button>
           {error && <p className="error">{error}</p>}
-          {/* slop dump を待っている間は、プレビューを開かない */}
+          {/* slop dump を待っている間は、プレビューを開かない。開いたまま別のセッションを選ぶと、その会話に切り替える */}
           {previewing && chosen && !pending && (
-            <SessionPreviewDialog
-              key={`${chosen.agent}:${chosen.sessionId}`}
-              session={chosen}
-              query={query}
-              onClose={() => setPreviewing(false)}
-            />
+            <SessionPreviewDialog session={chosen} query={query} onClose={() => setPreviewing(false)} />
           )}
         </div>
       )}
