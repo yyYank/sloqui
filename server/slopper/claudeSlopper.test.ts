@@ -52,6 +52,28 @@ describe("ClaudeSlopper", () => {
     ]);
   });
 
+  // 書いてよいファイルを渡したときは、そのファイルへの Write だけを許し、ほかは聞かずに断るモードで動かす
+  it("writableFile があれば、そのファイルへの Write だけを許す", async () => {
+    const exec = vi.fn<Exec>().mockResolvedValue(reply("書きました", "forked-1"));
+
+    await createClaudeSlopper(exec).ask({ sessionId: "s1", cwd: "/repo" }, "書いて", { writableFile: "/work/dump.md" });
+
+    expect(exec.mock.calls[0]?.[1]).toEqual([
+      "-p",
+      "--resume",
+      "s1",
+      "--fork-session",
+      "--output-format",
+      "json",
+      "--tools",
+      "Read,Grep,Glob,WebSearch,Write",
+      "--allowedTools",
+      "WebSearch,Write(//work/dump.md)",
+      "--permission-mode",
+      "dontAsk",
+    ]);
+  });
+
   // エラーで終わったときは、返事として扱わず失敗にする
   it("is_error の結果は失敗にする", async () => {
     const exec = vi.fn<Exec>().mockResolvedValue({

@@ -11,9 +11,14 @@ export type SlopperReply = {
   sessionId: string;
 };
 
+export type AskOptions = {
+  // 書いてよいファイル（絶対 path）。slop dump の本文を書いてもらうときだけ渡す
+  writableFile?: string;
+};
+
 // ドキュメントを書いたセッション（Slopper）に話しかけ、返事をもらう
 export type Slopper = {
-  ask: (session: SlopperSession, prompt: string) => Promise<SlopperReply>;
+  ask: (session: SlopperSession, prompt: string, options?: AskOptions) => Promise<SlopperReply>;
 };
 
 export type Exec = (

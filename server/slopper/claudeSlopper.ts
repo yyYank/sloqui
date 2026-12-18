@@ -9,14 +9,27 @@ type ClaudeResult = { result?: string; session_id?: string; is_error?: boolean }
 
 export function createClaudeSlopper(exec: Exec): Slopper {
   return {
-    async ask(session, prompt) {
+    async ask(session, prompt, options = {}) {
       // 最初は fork して、元の作業セッションには書き込まない。2 回目からは fork した先で続ける
       const resume = session.forkedSessionId
         ? ["--resume", session.forkedSessionId]
         : ["--resume", session.sessionId, "--fork-session"];
+      // 書いてよいファイルがあれば、そのファイルへの Write だけを許す。
+      // 許していない操作は、ユーザーの設定の許可モードによらず、聞かずに断るモード（dontAsk）にする。
+      // 許可の規則では、// で始まる path がファイルシステムの絶対 path になる
+      const tools = options.writableFile
+        ? [
+            "--tools",
+            `${READ_ONLY_TOOLS},Write`,
+            "--allowedTools",
+            `${PRE_ALLOWED_TOOLS},Write(/${options.writableFile})`,
+            "--permission-mode",
+            "dontAsk",
+          ]
+        : ["--tools", READ_ONLY_TOOLS, "--allowedTools", PRE_ALLOWED_TOOLS];
       const { stdout } = await exec(
         "claude",
-        ["-p", ...resume, "--output-format", "json", "--tools", READ_ONLY_TOOLS, "--allowedTools", PRE_ALLOWED_TOOLS],
+        ["-p", ...resume, "--output-format", "json", ...tools],
         // 指示文は stdin で渡す。argv に入れると - で始まる文がオプションと読まれる
         { cwd: session.cwd, stdin: prompt, timeoutMs: ASK_TIMEOUT_MS },
       );
