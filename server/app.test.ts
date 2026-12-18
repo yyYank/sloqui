@@ -334,6 +334,7 @@ describe("app の slop dump", () => {
   let home: string;
   let work: string;
   let log: string;
+  let repo: string;
   const at = new Date(2026, 11, 18, 9, 5);
   const dumpName = "slop-dump-claude-s1-20261218-0905.md";
 
@@ -342,11 +343,14 @@ describe("app の slop dump", () => {
     work = join(home, "work");
     await mkdir(join(work, "notes"), { recursive: true });
     await mkdir(join(home, "outside"));
+    // セッションの cwd は、実際にあるフォルダにする
+    repo = join(home, "repo");
+    await mkdir(repo);
     await mkdir(join(home, ".claude", "projects", "-repo"), { recursive: true });
     log = join(home, ".claude", "projects", "-repo", "s1.jsonl");
     await writeFile(
       log,
-      `${JSON.stringify({ type: "user", sessionId: "s1", cwd: "/repo", message: { content: "作業" } })}\n`,
+      `${JSON.stringify({ type: "user", sessionId: "s1", cwd: repo, message: { content: "作業" } })}\n`,
     );
   });
 
@@ -396,19 +400,21 @@ describe("app の slop dump", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ path });
     expect(calls).toEqual([
-      { session: { sessionId: "s1", cwd: "/repo" }, prompt: dumpFilePrompt(path), options: { writableFile: path } },
+      { session: { sessionId: "s1", cwd: repo }, prompt: dumpFilePrompt(path), options: { writableFile: path } },
     ]);
     expect(await readFile(path, "utf8")).toBe(
-      "> slop dump：claude のセッション s1（cwd: /repo）から 2026-12-18 09:05 に作成\n\n# 引き継ぎ\n",
+      `> slop dump：claude のセッション s1（cwd: ${repo}）から 2026-12-18 09:05 に作成\n\n# 引き継ぎ\n`,
     );
   });
 
   // Codex は読み取り専用で動かすので、返事の本文をサーバーが保存する
   it("Codex では、返事の本文をサーバーが保存する", async () => {
+    const api = join(home, "api");
+    await mkdir(api);
     await mkdir(join(home, ".codex", "sessions", "2026"), { recursive: true });
     await writeFile(
       join(home, ".codex", "sessions", "2026", "rollout-c1.jsonl"),
-      `${JSON.stringify({ type: "session_meta", payload: { id: "c1", cwd: "/api" } })}\n`,
+      `${JSON.stringify({ type: "session_meta", payload: { id: "c1", cwd: api } })}\n`,
     );
     const { calls, sloppers } = recordingSlopper();
     const app = await openedApp(sloppers);
@@ -417,9 +423,9 @@ describe("app の slop dump", () => {
     const res = await dump(app, { agent: "codex", sessionId: "c1", dir: "~/work" });
 
     expect(await res.json()).toEqual({ path });
-    expect(calls).toEqual([{ session: { sessionId: "c1", cwd: "/api" }, prompt: DUMP_PROMPT }]);
+    expect(calls).toEqual([{ session: { sessionId: "c1", cwd: api }, prompt: DUMP_PROMPT }]);
     expect(await readFile(path, "utf8")).toBe(
-      "> slop dump：codex のセッション c1（cwd: /api）から 2026-12-18 09:05 に作成\n\n# 引き継ぎ\n",
+      `> slop dump：codex のセッション c1（cwd: ${api}）から 2026-12-18 09:05 に作成\n\n# 引き継ぎ\n`,
     );
   });
 
@@ -479,7 +485,7 @@ describe("app の slop dump", () => {
     };
 
     expect(folder.docs.map((d) => d.path)).toContain(path);
-    expect(sessions.linked).toEqual({ agent: "claude", sessionId: "s1", cwd: "/repo", forkedSessionId: "forked-1" });
+    expect(sessions.linked).toEqual({ agent: "claude", sessionId: "s1", cwd: repo, forkedSessionId: "forked-1" });
   });
 
   // slop dump について聞くと、slop dump を書いた fork 先で会話が続く
@@ -495,7 +501,7 @@ describe("app の slop dump", () => {
       body: JSON.stringify({ path: join(work, dumpName), prompt: "続き" }),
     });
 
-    expect(calls[1]?.session).toEqual({ sessionId: "s1", cwd: "/repo", forkedSessionId: "forked-1" });
+    expect(calls[1]?.session).toEqual({ sessionId: "s1", cwd: repo, forkedSessionId: "forked-1" });
   });
 
   // 一覧にないセッション・フォルダの外・実在しないフォルダは 400 にし、CLI を動かさない
