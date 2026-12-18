@@ -80,7 +80,8 @@ export function createApp(deps: AppDeps) {
 
   // slop dump の元に選べる、最近のセッションを返す。query があれば、その語が記録に出てくるものに絞る
   app.get("/api/sessions/recent", async (c) => {
-    return c.json({ sessions: await listSessions(deps.sessionRoots, c.req.query("query") || undefined) });
+    const { sessions } = await listSessions(deps.sessionRoots, { query: c.req.query("query") || undefined });
+    return c.json({ sessions });
   });
 
   // slop dump の前に中身を確かめられるよう、選んだセッションの指示と応答を返す。記録の path は画面から受け取らない
@@ -219,7 +220,10 @@ export function createApp(deps: AppDeps) {
     if (!dir) {
       return c.json({ error: "dump 先は、開いているフォルダかその下のフォルダにしてください" }, 400);
     }
-    const sessions = typeof body.sessionId === "string" ? await listSessions(deps.sessionRoots, body.sessionId) : [];
+    const { sessions } =
+      typeof body.sessionId === "string"
+        ? await listSessions(deps.sessionRoots, { query: body.sessionId })
+        : { sessions: [] };
     const source = sessions.find((s) => s.agent === body.agent && s.sessionId === body.sessionId);
     if (!source) {
       return c.json({ error: "そのセッションは一覧にありません" }, 400);

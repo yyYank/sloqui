@@ -66,7 +66,7 @@ describe("listSessions", () => {
       "2026-12-02T02:00:00Z",
     );
 
-    expect(await listSessions(roots)).toEqual([
+    expect((await listSessions(roots)).sessions).toEqual([
       {
         agent: "codex",
         sessionId: "c1",
@@ -92,7 +92,9 @@ describe("listSessions", () => {
       "2026-12-02T01:00:00Z",
     );
 
-    const [session] = await listSessions(roots);
+    const {
+      sessions: [session],
+    } = await listSessions(roots);
 
     expect(session?.firstPrompt).toBe("あ".repeat(80));
     expect(JSON.stringify(session)).not.toContain("了解です");
@@ -109,7 +111,7 @@ describe("listSessions", () => {
       );
     }
 
-    const sessions = await listSessions(roots);
+    const { sessions } = await listSessions(roots);
 
     expect(sessions).toHaveLength(50);
     expect(sessions[0]?.sessionId).toBe("s54");
@@ -134,7 +136,7 @@ describe("listSessions", () => {
       "2026-12-02T01:00:00Z",
     );
 
-    expect((await listSessions(roots)).map((s) => s.sessionId)).toEqual(["s1"]);
+    expect((await listSessions(roots)).sessions.map((s) => s.sessionId)).toEqual(["s1"]);
   });
 
   // 書き込み途中の行があっても、読める行から一覧を作る
@@ -145,7 +147,7 @@ describe("listSessions", () => {
       "2026-12-02T01:00:00Z",
     );
 
-    expect((await listSessions(roots)).map((s) => s.sessionId)).toEqual(["s1"]);
+    expect((await listSessions(roots)).sessions.map((s) => s.sessionId)).toEqual(["s1"]);
   });
 
   // user_message がない Codex の記録は、注入された指示を除いた最初の user の文を使う
@@ -162,7 +164,7 @@ describe("listSessions", () => {
       "2026-12-02T01:00:00Z",
     );
 
-    expect((await listSessions(roots))[0]?.firstPrompt).toBe("直して");
+    expect((await listSessions(roots)).sessions[0]?.firstPrompt).toBe("直して");
   });
 
   // query を渡すと、その語が記録に出てくるセッションだけを返す
@@ -183,11 +185,11 @@ describe("listSessions", () => {
       "2026-12-02T03:00:00Z",
     );
 
-    expect((await listSessions(roots, "slop dump")).map((s) => s.sessionId)).toEqual(["c1", "s1"]);
+    expect((await listSessions(roots, { query: "slop dump" })).sessions.map((s) => s.sessionId)).toEqual(["c1", "s1"]);
   });
 
   // 記録のフォルダがなければ、空の一覧にする
   it("記録のフォルダがなければ空を返す", async () => {
-    expect(await listSessions({ claude: join(base, "none1"), codex: join(base, "none2") })).toEqual([]);
+    expect(await listSessions({ claude: join(base, "none1"), codex: join(base, "none2") })).toEqual({ sessions: [] });
   });
 });

@@ -88,7 +88,10 @@ async function withMtime(agent: SlopperKind, paths: string[]): Promise<Log[]> {
 }
 
 // 最近のセッションを新しい順に返す。query があれば、その語が記録に出てくるセッションに絞る
-export async function listSessions(roots: SlopperRoots, query?: string): Promise<SessionSummary[]> {
+export async function listSessions(
+  roots: SlopperRoots,
+  { query }: { query?: string } = {},
+): Promise<{ sessions: SessionSummary[] }> {
   const find = (dir: string) => (query ? grepLogs(query, dir) : allLogs(dir));
   const [claudePaths, codexPaths] = await Promise.all([find(roots.claude), find(roots.codex)]);
   // Claude Code のセッションは <roots.claude>/<cwd>/<sessionId>.jsonl。その下のフォルダはサブエージェントなどの記録
@@ -109,5 +112,5 @@ export async function listSessions(roots: SlopperRoots, query?: string): Promise
       sessions.push(summary);
     }
   }
-  return sessions;
+  return { sessions };
 }
