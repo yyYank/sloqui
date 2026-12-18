@@ -23,6 +23,8 @@ export type AppDeps = {
   settingsStore: Pick<JsonSettingsStore, "get" | "set">;
   sessionRoots: SlopperRoots;
   sloppers: Record<SlopperKind, Slopper>;
+  // セッションの cwd が消えていたときに、代わりに CLI を動かすフォルダ
+  orphanCwd: string;
   // slop dump のファイル名と先頭に書く日時。テストで決めた日時にするため
   now?: () => Date;
 };
@@ -237,6 +239,17 @@ export function createApp(deps: AppDeps) {
     const source = sessions.find((s) => s.agent === body.agent && s.sessionId === body.sessionId);
     if (!source) {
       return c.json({ error: "そのセッションは一覧にありません" }, 400);
+    }
+    // セッションを動かしていたフォルダが消えていると、CLI を起動できない。別のフォルダで動かしてよいかを先に確かめてもらう
+    const cwdExists = await stat(source.cwd).then(
+      (s) => s.isDirectory(),
+      () => false,
+    );
+    if (!cwdExists) {
+      return c.json(
+        { error: `セッションを動かしていたフォルダがありません: ${source.cwd}`, confirmCwd: deps.orphanCwd },
+        409,
+      );
     }
     const at = deps.now?.() ?? new Date();
     const path = join(dir, dumpFileName(source.agent, source.sessionId, at));

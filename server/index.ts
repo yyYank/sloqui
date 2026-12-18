@@ -20,6 +20,7 @@ const app = createApp({
   commentStore: new JsonCommentStore(join(dataDir, "comments.json")),
   settingsStore: new JsonSettingsStore(join(dataDir, "settings.json")),
   sessionRoots: { claude: join(homedir(), ".claude", "projects"), codex: join(homedir(), ".codex", "sessions") },
+  orphanCwd: join(dataDir, "orphan-cwd"),
   sloppers: { claude: createClaudeSlopper(execWithStdin), codex: createCodexSlopper(execWithStdin) },
 });
 

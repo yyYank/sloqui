@@ -31,6 +31,7 @@ function createApp(
     commentStore: new JsonCommentStore(join(home, "data", "comments.json")),
     settingsStore: new JsonSettingsStore(join(home, "data", "settings.json")),
     sessionRoots: { claude: join(home, ".claude", "projects"), codex: join(home, ".codex", "sessions") },
+    orphanCwd: join(home, "data", "orphan-cwd"),
     sloppers,
   });
   return {
@@ -427,6 +428,23 @@ describe("app の slop dump", () => {
     expect(await readFile(path, "utf8")).toBe(
       `> slop dump：codex のセッション c1（cwd: ${api}）から 2026-12-18 09:05 に作成\n\n# 引き継ぎ\n`,
     );
+  });
+
+  // セッションを動かしていたフォルダ（cwd）が消えていたら、別のフォルダで動かしてよいかを先に確かめてもらう
+  it("cwd が無いセッションは、確認がまだなら CLI を動かさず、409 で動かすフォルダを返す", async () => {
+    await rm(repo, { recursive: true });
+    const { calls, sloppers } = recordingSlopper();
+    const app = await openedApp(sloppers);
+
+    const res = await dump(app, { agent: "claude", sessionId: "s1", dir: "~/work" });
+
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({
+      error: `セッションを動かしていたフォルダがありません: ${repo}`,
+      confirmCwd: join(home, "data", "orphan-cwd"),
+    });
+    expect(calls).toEqual([]);
+    expect(await readdir(work)).toEqual(["notes"]);
   });
 
   // 設定で決めた環境変数を足して CLI を動かす（どのガードを外すかはユーザーのフックが決める）
