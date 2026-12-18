@@ -8,6 +8,7 @@ import { createClaudeSlopper } from "./slopper/claudeSlopper";
 import { createCodexSlopper } from "./slopper/codexSlopper";
 import { execWithStdin } from "./slopper/exec";
 import { JsonSessionStore } from "./store/sessionStore";
+import { JsonSettingsStore } from "./store/settingsStore";
 
 const port = 15176;
 const dataDir = join(process.cwd(), "data");
@@ -17,6 +18,7 @@ const app = createApp({
   folderStore: new JsonFolderStore(join(dataDir, "folder.json")),
   sessionStore: new JsonSessionStore(join(dataDir, "sessions.json")),
   commentStore: new JsonCommentStore(join(dataDir, "comments.json")),
+  settingsStore: new JsonSettingsStore(join(dataDir, "settings.json")),
   sessionRoots: { claude: join(homedir(), ".claude", "projects"), codex: join(homedir(), ".codex", "sessions") },
   sloppers: { claude: createClaudeSlopper(execWithStdin), codex: createCodexSlopper(execWithStdin) },
 });

@@ -12,12 +12,14 @@ import { type SlopperKind, type SlopperRoots, traceSloppers } from "./slopper/tr
 import { type JsonCommentStore, parseComments } from "./store/commentStore";
 import type { JsonFolderStore } from "./store/folderStore";
 import type { JsonSessionStore } from "./store/sessionStore";
+import { type JsonSettingsStore, parseSettings } from "./store/settingsStore";
 
 export type AppDeps = {
   home: string;
   folderStore: Pick<JsonFolderStore, "get" | "set">;
   sessionStore: Pick<JsonSessionStore, "get" | "set">;
   commentStore: Pick<JsonCommentStore, "get" | "set">;
+  settingsStore: Pick<JsonSettingsStore, "get" | "set">;
   sessionRoots: SlopperRoots;
   sloppers: Record<SlopperKind, Slopper>;
   // slop dump のファイル名と先頭に書く日時。テストで決めた日時にするため
@@ -158,6 +160,24 @@ export function createApp(deps: AppDeps) {
     }
   });
 
+  app.get("/api/settings", async (c) => c.json(await deps.settingsStore.get()));
+
+  // 受け付けない値があれば、何も保存しない
+  app.put("/api/settings", async (c) => {
+    const settings = parseSettings(await c.req.json().catch(() => null));
+    if (!settings) {
+      return c.json(
+        {
+          error:
+            "環境変数の名前は英字・数字・_ だけにしてください（TOKEN・SECRET・KEY を含む名前と PATH・HOME は使えません）",
+        },
+        400,
+      );
+    }
+    await deps.settingsStore.set(settings);
+    return c.json(settings);
+  });
+
   // 開いているフォルダかその下の、実在するフォルダだけを dump 先にする。それ以外は null
   const dumpDir = async (dir: unknown): Promise<string | null> => {
     const folder = await deps.folderStore.get();
@@ -205,12 +225,18 @@ export function createApp(deps: AppDeps) {
     // Claude Code の返事は会話のルール（フック）で短くされることがあるので、dump 先の 1 ファイルに書いてもらう。
     // Codex は読み取り専用で動かすので、返事の本文をサーバーが保存する
     const writesFile = source.agent === "claude";
+    // 設定で決めた環境変数を足して動かす。どのガードを外すかは、ユーザーのフックの側で決める
+    const { env } = (await deps.settingsStore.get()).dump;
+    const options = {
+      ...(writesFile && { writableFile: path }),
+      ...(Object.keys(env).length > 0 && { env }),
+    };
     try {
       // 元の作業セッションには書き込まないよう、fork して頼む
       const { reply, sessionId: forkedSessionId } = await deps.sloppers[source.agent].ask(
         { sessionId: source.sessionId, cwd: source.cwd },
         writesFile ? dumpFilePrompt(path) : DUMP_PROMPT,
-        ...(writesFile ? [{ writableFile: path }] : []),
+        ...(Object.keys(options).length > 0 ? [options] : []),
       );
       if (writesFile) {
         const written = await readFile(path, "utf8").catch(() => null);

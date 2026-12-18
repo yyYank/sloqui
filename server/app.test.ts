@@ -8,6 +8,7 @@ import { JsonFolderStore } from "./store/folderStore";
 import { DUMP_PROMPT, dumpFilePrompt } from "./dump/slopDump";
 import { type Slopper, withAnswerOnly } from "./slopper/slopper";
 import { JsonSessionStore } from "./store/sessionStore";
+import { JsonSettingsStore } from "./store/settingsStore";
 
 // CLI を動かさず、受け取った内容をそのまま返す Slopper
 function fakeSlopper(): Slopper {
@@ -28,6 +29,7 @@ function createApp(
     folderStore: new JsonFolderStore(join(home, "data", "folder.json")),
     sessionStore: new JsonSessionStore(join(home, "data", "sessions.json")),
     commentStore: new JsonCommentStore(join(home, "data", "comments.json")),
+    settingsStore: new JsonSettingsStore(join(home, "data", "settings.json")),
     sessionRoots: { claude: join(home, ".claude", "projects"), codex: join(home, ".codex", "sessions") },
     sloppers,
   });
@@ -350,6 +352,21 @@ describe("app の slop dump", () => {
     );
   });
 
+  // 設定で決めた環境変数を足して CLI を動かす（どのガードを外すかはユーザーのフックが決める）
+  it("設定の環境変数を足して slop dump する", async () => {
+    const { calls, sloppers } = recordingSlopper();
+    const app = await openedApp(sloppers);
+    await app.request("/api/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ dump: { env: { SLOP_DUMP: "1" } } }),
+    });
+
+    await dump(app, { agent: "claude", sessionId: "s1", dir: "~/work" });
+
+    expect(calls[0]?.options).toEqual({ writableFile: join(work, dumpName), env: { SLOP_DUMP: "1" } });
+  });
+
   // Claude Code がファイルを書かずに終わったら、失敗にして対応も残さない
   it("Claude Code がファイルを書かなかったら 502 にする", async () => {
     const silent: Slopper = { ask: async () => ({ reply: "書けませんでした", sessionId: "forked-1" }) };
@@ -455,6 +472,53 @@ describe("app の slop dump", () => {
     expect(await res.json()).toEqual({ error: "タイムアウトしました" });
     expect(await readdir(work)).toEqual(["notes"]);
     expect((await stat(log)).mtimeMs).toBe(before);
+  });
+});
+
+describe("app の設定", () => {
+  let home: string;
+
+  beforeEach(async () => {
+    home = await mkdtemp(join(tmpdir(), "sloqui-app-settings-"));
+  });
+
+  afterEach(async () => {
+    await rm(home, { recursive: true, force: true });
+  });
+
+  function put(app: ReturnType<typeof createApp>, body: unknown) {
+    return app.request("/api/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  }
+
+  // 保存していなければ初期値を返す
+  it("GET /api/settings で、保存がなければ初期値を返す", async () => {
+    const res = await createApp(home).request("/api/settings");
+
+    expect(await res.json()).toEqual({ dump: { env: {} } });
+  });
+
+  // 保存した設定を、次に読んだときにも返す
+  it("PUT /api/settings で保存し、GET で同じ設定を返す", async () => {
+    const app = createApp(home);
+
+    const res = await put(app, { dump: { env: { SLOP_DUMP: "1" } } });
+
+    expect(await res.json()).toEqual({ dump: { env: { SLOP_DUMP: "1" } } });
+    expect(await (await app.request("/api/settings")).json()).toEqual({ dump: { env: { SLOP_DUMP: "1" } } });
+  });
+
+  // 受け付けない名前があれば 400 にして、保存しない
+  it("受け付けない名前があれば 400 にして保存しない", async () => {
+    const app = createApp(home);
+
+    const res = await put(app, { dump: { env: { GITHUB_TOKEN: "x" } } });
+
+    expect(res.status).toBe(400);
+    expect(await (await app.request("/api/settings")).json()).toEqual({ dump: { env: {} } });
   });
 });
 
