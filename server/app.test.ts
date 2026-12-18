@@ -251,6 +251,33 @@ describe("app の最近のセッション", () => {
     ]);
   });
 
+  // 選んだセッションの指示と応答を返す
+  it("GET /api/sessions/preview で、セッションの指示と応答を返す", async () => {
+    const res = await createApp(home).request("/api/sessions/preview?agent=claude&sessionId=s1");
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { cwd: string; head: { role: string; text: string }[]; omitted: boolean };
+    expect(body.cwd).toBe("/repo");
+    expect(body.head.map((t) => [t.role, t.text])).toEqual([
+      ["user", "slop dump を作って"],
+      ["assistant", "はい"],
+    ]);
+    expect(body.omitted).toBe(false);
+  });
+
+  // 記録にないセッション・エージェントの違い・フォルダの外を指す ID は 404 にする
+  it.each([
+    "agent=claude&sessionId=none",
+    "agent=codex&sessionId=s1",
+    "agent=other&sessionId=s1",
+    `agent=claude&sessionId=${encodeURIComponent("../-repo/s1")}`,
+  ])("%s は 404 にする", async (query) => {
+    const res = await createApp(home).request(`/api/sessions/preview?${query}`);
+
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "そのセッションの記録が見つかりません" });
+  });
+
   // query の語が記録に出てこないセッションは返さない
   it("query の語が出てこなければ空を返す", async () => {
     const res = await createApp(home).request(`/api/sessions/recent?query=${encodeURIComponent("出てこない語")}`);

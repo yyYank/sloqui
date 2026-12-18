@@ -7,6 +7,7 @@ import { completeDir } from "./folder/completeDir";
 import { expandHome } from "./folder/expandHome";
 import { type DocMeta, scanFolder } from "./folder/scanFolder";
 import { listSessions } from "./slopper/listSessions";
+import { previewSession } from "./slopper/sessionPreview";
 import { type Slopper, withAnswerOnly } from "./slopper/slopper";
 import { type SlopperKind, type SlopperRoots, traceSloppers } from "./slopper/traceSloppers";
 import { type JsonCommentStore, parseComments } from "./store/commentStore";
@@ -80,6 +81,18 @@ export function createApp(deps: AppDeps) {
   // slop dump の元に選べる、最近のセッションを返す。query があれば、その語が記録に出てくるものに絞る
   app.get("/api/sessions/recent", async (c) => {
     return c.json({ sessions: await listSessions(deps.sessionRoots, c.req.query("query") || undefined) });
+  });
+
+  // slop dump の前に中身を確かめられるよう、選んだセッションの指示と応答を返す。記録の path は画面から受け取らない
+  app.get("/api/sessions/preview", async (c) => {
+    const agent = c.req.query("agent");
+    const sessionId = c.req.query("sessionId") ?? "";
+    const preview =
+      agent === "claude" || agent === "codex" ? await previewSession(agent, sessionId, deps.sessionRoots) : null;
+    if (!preview) {
+      return c.json({ error: "そのセッションの記録が見つかりません" }, 404);
+    }
+    return c.json(preview);
   });
 
   // そのファイルを書いたセッションの候補と、選んであるセッションを返す
