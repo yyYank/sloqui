@@ -52,6 +52,22 @@ describe("CodexSlopper", () => {
     ]);
   });
 
+  // 環境変数を渡されたら、CLI を動かすときに足す
+  it("env を渡されたら、CLI を動かすときに足す", async () => {
+    const exec = vi
+      .fn<Exec>()
+      .mockResolvedValue(events({ type: "item.completed", item: { type: "agent_message", text: "答え" } }));
+
+    await createCodexSlopper(exec).ask({ sessionId: "c1", cwd: "/repo" }, "質問", { env: { DUMP: "1" } });
+
+    expect(exec.mock.calls[0]?.[2]).toEqual({
+      cwd: "/repo",
+      stdin: "質問",
+      timeoutMs: ASK_TIMEOUT_MS,
+      env: { DUMP: "1" },
+    });
+  });
+
   // 返事のメッセージがなければ、話せなかったとして失敗にする
   it("返事がなければ失敗にする", async () => {
     const exec = vi.fn<Exec>().mockResolvedValue(events({ type: "error", message: "session not found" }));

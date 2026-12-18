@@ -14,6 +14,8 @@ export type SlopperReply = {
 export type AskOptions = {
   // 書いてよいファイル（絶対 path）。slop dump の本文を書いてもらうときだけ渡す
   writableFile?: string;
+  // CLI を動かすときに足す環境変数。slop dump の設定から渡す
+  env?: Record<string, string>;
 };
 
 // ドキュメントを書いたセッション（Slopper）に話しかけ、返事をもらう
@@ -24,7 +26,8 @@ export type Slopper = {
 export type Exec = (
   command: string,
   args: string[],
-  options: { cwd: string; stdin: string; timeoutMs: number },
+  // env は、いまの環境変数に足す分
+  options: { cwd: string; stdin: string; timeoutMs: number; env?: Record<string, string> },
 ) => Promise<{ stdout: string }>;
 
 // 返事に時間がかかっても、止まったままにはしない

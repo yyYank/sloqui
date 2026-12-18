@@ -74,6 +74,20 @@ describe("ClaudeSlopper", () => {
     ]);
   });
 
+  // 環境変数を渡されたら、CLI を動かすときに足す
+  it("env を渡されたら、CLI を動かすときに足す", async () => {
+    const exec = vi.fn<Exec>().mockResolvedValue(reply("答え", "forked-1"));
+
+    await createClaudeSlopper(exec).ask({ sessionId: "s1", cwd: "/repo" }, "質問", { env: { DUMP: "1" } });
+
+    expect(exec.mock.calls[0]?.[2]).toEqual({
+      cwd: "/repo",
+      stdin: "質問",
+      timeoutMs: ASK_TIMEOUT_MS,
+      env: { DUMP: "1" },
+    });
+  });
+
   // エラーで終わったときは、返事として扱わず失敗にする
   it("is_error の結果は失敗にする", async () => {
     const exec = vi.fn<Exec>().mockResolvedValue({

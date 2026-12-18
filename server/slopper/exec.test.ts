@@ -9,6 +9,18 @@ describe("execWithStdin", () => {
     expect(stdout).toBe("-p から始まる文");
   });
 
+  // 足す環境変数を渡すと、いまの環境変数に足して動かす
+  it("env で渡した環境変数を、いまの環境変数に足して動かす", async () => {
+    const { stdout } = await execWithStdin("sh", ["-c", 'printf "%s %s" "$SLOQUI_TEST" "$HOME"'], {
+      cwd: "/",
+      stdin: "",
+      timeoutMs: 5000,
+      env: { SLOQUI_TEST: "dump" },
+    });
+
+    expect(stdout).toBe(`dump ${process.env.HOME}`);
+  });
+
   // 失敗したときは、終了コードと stderr を含めて知らせる
   it("0 以外で終わったら失敗にする", async () => {
     await expect(

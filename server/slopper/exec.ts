@@ -5,9 +5,9 @@ import type { Exec } from "./slopper";
 const STDERR_TAIL_BYTES = 64 * 1024;
 
 // シェルは通さず、コマンドと引数を分けたまま動かす。指示文は stdin で渡す
-export const execWithStdin: Exec = (command, args, { cwd, stdin, timeoutMs }) =>
+export const execWithStdin: Exec = (command, args, { cwd, stdin, timeoutMs, env }) =>
   new Promise((resolve, reject) => {
-    const child = spawn(command, args, { cwd });
+    const child = spawn(command, args, { cwd, env: { ...process.env, ...env } });
     const stdoutChunks: Buffer[] = [];
     let stderrTail = Buffer.alloc(0);
     let timedOut = false;

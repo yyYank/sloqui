@@ -31,7 +31,7 @@ export function createClaudeSlopper(exec: Exec): Slopper {
         "claude",
         ["-p", ...resume, "--output-format", "json", ...tools],
         // 指示文は stdin で渡す。argv に入れると - で始まる文がオプションと読まれる
-        { cwd: session.cwd, stdin: prompt, timeoutMs: ASK_TIMEOUT_MS },
+        { cwd: session.cwd, stdin: prompt, timeoutMs: ASK_TIMEOUT_MS, ...(options.env && { env: options.env }) },
       );
       const result = JSON.parse(stdout) as ClaudeResult;
       if (result.is_error || typeof result.result !== "string" || !result.session_id) {
