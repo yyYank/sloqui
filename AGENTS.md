@@ -21,6 +21,7 @@ sloqui で作業するエージェント向けの決めごとです。目指す�
 - `src/prompt/`：表示した場所を元の行に戻し、コメントからエージェントへのプロンプトを作る
 - `src/slopper/`：ファイルを書いたセッション（Slopper）を選ぶ
 - `src/dump/`：過去のセッションを選び、slop dump を書いてもらう
+- `src/settings/`：設定のページ（`/config`）。slop dump で CLI に足す環境変数を決める
 - `server/slopper/`：Claude Code（`~/.claude/projects`）・Codex（`~/.codex/sessions`）の記録から、ファイルを書いたセッションを探す。rg が要る
 - `server/dump/`：過去のセッションに引き継ぎの文書（slop dump）を書いてもらい、保存する（指示文・ファイル名・保存）
 - `server/folder/`：フォルダの補完と読み込み

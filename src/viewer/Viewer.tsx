@@ -1,4 +1,4 @@
-import { ChartNetwork } from "lucide-react";
+import { ChartNetwork, Settings } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FolderInput } from "../folder/FolderInput";
 import { type Doc, type DocMeta, loadDocs } from "../folder/loadDocs";
@@ -172,6 +172,10 @@ export function Viewer() {
         <nav className="file-list">
           <FolderInput folder={folder} onSubmit={openFolder} />
           <SlopDump folder={folder} onDumped={showDumped} />
+          <a className="analysis-link" href="/config" target="_blank" rel="noopener">
+            <Settings size={14} />
+            設定
+          </a>
           {docs.length > 0 && (
             <a className="analysis-link" href="/analysis" target="_blank" rel="noopener">
               <ChartNetwork size={14} />

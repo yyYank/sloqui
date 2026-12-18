@@ -798,3 +798,55 @@ textarea {
   flex-direction: column;
   gap: 2px;
 }
+
+/* 設定のページ */
+.config h2 {
+  margin: 20px 0 4px;
+  font-size: 15px;
+}
+
+.env-rows {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.env-rows li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.env-rows input {
+  flex: 1;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font:
+    13px ui-monospace,
+    monospace;
+}
+
+.env-rows button,
+.config-actions button {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.config-actions {
+  display: flex;
+  gap: 8px;
+}
