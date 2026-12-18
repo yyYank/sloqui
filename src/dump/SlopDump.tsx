@@ -2,6 +2,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AgentIcon } from "./AgentIcon";
 import { moveSelection } from "./moveSelection";
+import { type DumpReply, orphanCwdConfirm } from "./orphanCwd";
 import { SessionPreviewDialog } from "./SessionPreviewDialog";
 import {
   appendSessions,
@@ -173,14 +174,27 @@ export function SlopDump({ folder, onDumped }: Props) {
     dumping.current = true;
     setPending(true);
     setError(null);
-    const res = await fetch("/api/dump", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ agent: chosen.agent, sessionId: chosen.sessionId, dir }),
-    }).catch(() => null);
-    const body: { path?: string; error?: string } = res
-      ? await res.json().catch(() => ({ error: "返事を読めませんでした" }))
-      : { error: "サーバーにつながりません" };
+    const post = async (runInOrphanCwd: boolean): Promise<DumpReply> => {
+      const res = await fetch("/api/dump", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          agent: chosen.agent,
+          sessionId: chosen.sessionId,
+          dir,
+          ...(runInOrphanCwd && { runInOrphanCwd }),
+        }),
+      }).catch(() => null);
+      return res
+        ? await res.json().catch(() => ({ error: "返事を読めませんでした" }))
+        : { error: "サーバーにつながりません" };
+    };
+    let body = await post(false);
+    // セッションを動かしていたフォルダが消えていたら、代わりのフォルダで動かしてよいかを聞いてから送り直す
+    const question = orphanCwdConfirm(body);
+    if (question && window.confirm(question)) {
+      body = await post(true);
+    }
     dumping.current = false;
     setPending(false);
     if (!body.path) {
