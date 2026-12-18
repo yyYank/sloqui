@@ -850,3 +850,104 @@ textarea {
   display: flex;
   gap: 8px;
 }
+
+/* slop dump の前に、選んだセッションの会話を確かめるダイアログ */
+.session-preview {
+  width: min(720px, 90vw);
+  max-height: 85vh;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.session-preview::backdrop {
+  background: rgb(0 0 0 / 30%);
+}
+
+.session-preview header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.session-preview header p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.session-preview header button {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.session-preview > .hint,
+.session-preview > .error {
+  padding: 12px 16px;
+}
+
+.preview-turns {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 16px;
+  list-style: none;
+}
+
+.preview-turn {
+  max-width: 85%;
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+
+.preview-turn.user {
+  background: var(--accent-soft);
+}
+
+.preview-turn.assistant {
+  align-self: flex-end;
+  border: 1px solid var(--border);
+}
+
+.preview-turn-label {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.preview-turn p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.preview-turn mark {
+  border-radius: 2px;
+  background: #fde68a;
+  color: #1c1b29;
+}
+
+.preview-omitted {
+  padding: 4px 0;
+  border-top: 1px dashed var(--border);
+  border-bottom: 1px dashed var(--border);
+  color: var(--text-muted);
+  font-size: 12px;
+  text-align: center;
+}

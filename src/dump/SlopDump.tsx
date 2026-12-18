@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { SessionPreviewDialog } from "./SessionPreviewDialog";
 import { recentSessionsUrl, type SessionSummary, sessionRow } from "./sessionRow";
 
 type Props = {
@@ -14,6 +15,8 @@ export function SlopDump({ folder, onDumped }: Props) {
   const [query, setQuery] = useState("");
   const [sessions, setSessions] = useState<SessionSummary[] | null>(null);
   const [chosen, setChosen] = useState<SessionSummary | null>(null);
+  // 選んだセッションの会話をプレビューで見ているか。閉じても選んだ状態は残す
+  const [previewing, setPreviewing] = useState(false);
   const [dir, setDir] = useState(folder ?? "");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -102,7 +105,10 @@ export function SlopDump({ folder, onDumped }: Props) {
                     <button
                       type="button"
                       className={chosen === s ? "active" : ""}
-                      onClick={() => setChosen(s)}
+                      onClick={() => {
+                        setChosen(s);
+                        setPreviewing(true);
+                      }}
                       disabled={pending}
                       title={`${s.cwd}\n${s.sessionId}`}
                     >
@@ -131,6 +137,15 @@ export function SlopDump({ folder, onDumped }: Props) {
             {pending ? "slop dump を書いてもらっています…（数分かかることがあります）" : "slop dump する"}
           </button>
           {error && <p className="error">{error}</p>}
+          {/* slop dump を待っている間は、プレビューを開かない */}
+          {previewing && chosen && !pending && (
+            <SessionPreviewDialog
+              key={`${chosen.agent}:${chosen.sessionId}`}
+              session={chosen}
+              query={query}
+              onClose={() => setPreviewing(false)}
+            />
+          )}
         </div>
       )}
     </section>
