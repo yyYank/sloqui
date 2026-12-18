@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { AgentIcon } from "./AgentIcon";
+import { moveSelection } from "./moveSelection";
 import { SessionPreviewDialog } from "./SessionPreviewDialog";
 import { recentSessionsUrl, type SessionSummary, sessionRow } from "./sessionRow";
 
@@ -25,6 +26,7 @@ export function SlopDump({ folder, onDumped }: Props) {
   const latestRequest = useRef(0);
   // 押したすぐあとにもう一度押されても、二重に作らない（state の反映を待たずに止める）
   const dumping = useRef(false);
+  const list = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
     setDir(folder ?? "");
@@ -44,6 +46,33 @@ export function SlopDump({ folder, onDumped }: Props) {
         }
       });
   }, [open, query]);
+
+  const isChosen = (s: SessionSummary) => chosen?.agent === s.agent && chosen.sessionId === s.sessionId;
+
+  function choose(s: SessionSummary) {
+    setChosen(s);
+    setPreviewing(true);
+  }
+
+  // 一覧か絞り込みの欄にいるとき、上下のキーで前後のセッションを選び、プレビューも切り替える
+  function moveByKey(e: KeyboardEvent<HTMLDivElement>) {
+    if (pending || !sessions) {
+      return;
+    }
+    const next = moveSelection(sessions.findIndex(isChosen), sessions.length, e.key);
+    const session = next === null ? undefined : sessions[next];
+    if (next === null || !session) {
+      return;
+    }
+    e.preventDefault();
+    choose(session);
+    const button = list.current?.children[next]?.querySelector("button");
+    button?.scrollIntoView({ block: "nearest" });
+    // 一覧の中を移っているときは、選んだ行に focus も移す。絞り込みの欄では打ち続けられるよう動かさない
+    if (list.current?.contains(document.activeElement)) {
+      button?.focus();
+    }
+  }
 
   async function dump() {
     if (!chosen || dumping.current) {
@@ -85,7 +114,7 @@ export function SlopDump({ folder, onDumped }: Props) {
         {open ? "slop dump を閉じる" : "過去のセッションから slop dump する"}
       </button>
       {open && (
-        <div className="dump-panel">
+        <div className="dump-panel" onKeyDown={moveByKey}>
           <input
             type="search"
             placeholder="記録に出てくる語で絞り込む"
@@ -98,18 +127,15 @@ export function SlopDump({ folder, onDumped }: Props) {
           ) : sessions.length === 0 ? (
             <p className="hint">セッションが見つかりませんでした</p>
           ) : (
-            <ul className="dump-sessions">
+            <ul className="dump-sessions" ref={list}>
               {sessions.map((s) => {
                 const row = sessionRow(s);
                 return (
                   <li key={`${s.agent}:${s.sessionId}`}>
                     <button
                       type="button"
-                      className={chosen === s ? "active" : ""}
-                      onClick={() => {
-                        setChosen(s);
-                        setPreviewing(true);
-                      }}
+                      className={isChosen(s) ? "active" : ""}
+                      onClick={() => choose(s)}
                       disabled={pending}
                       title={`${s.cwd}\n${s.sessionId}`}
                     >
