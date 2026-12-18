@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { createCodexSlopper } from "./codexSlopper";
-import { ASK_TIMEOUT_MS, type Exec, withAnswerOnly } from "./slopper";
+import { ASK_TIMEOUT_MS, type Exec } from "./slopper";
 
 // codex exec --json は、1 行 1 件のイベントを出す
 const events = (...lines: unknown[]) => ({ stdout: lines.map((l) => JSON.stringify(l)).join("\n") });
 
 describe("CodexSlopper", () => {
-  // 最初は元のセッションを fork し、読み取り専用の sandbox で答えてもらう
+  // 最初は元のセッションを fork し、読み取り専用の sandbox で答えてもらう。指示文は受け取ったまま stdin に渡す
   it("最初は元のセッションを fork し、読み取り専用で動かす", async () => {
     const exec = vi
       .fn<Exec>()
@@ -25,7 +25,7 @@ describe("CodexSlopper", () => {
     expect(exec).toHaveBeenCalledWith(
       "codex",
       ["exec", "fork", "--json", "-c", 'sandbox_mode="read-only"', "c1", "-"],
-      { cwd: "/repo", stdin: withAnswerOnly("質問"), timeoutMs: ASK_TIMEOUT_MS },
+      { cwd: "/repo", stdin: "質問", timeoutMs: ASK_TIMEOUT_MS },
     );
   });
 

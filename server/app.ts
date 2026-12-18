@@ -5,7 +5,7 @@ import { csrf } from "hono/csrf";
 import { completeDir } from "./folder/completeDir";
 import { expandHome } from "./folder/expandHome";
 import { type DocMeta, scanFolder } from "./folder/scanFolder";
-import type { Slopper } from "./slopper/slopper";
+import { type Slopper, withAnswerOnly } from "./slopper/slopper";
 import { type SlopperKind, type SlopperRoots, traceSloppers } from "./slopper/traceSloppers";
 import { type JsonCommentStore, parseComments } from "./store/commentStore";
 import type { JsonFolderStore } from "./store/folderStore";
@@ -137,7 +137,7 @@ export function createApp(deps: AppDeps) {
           cwd: link.cwd,
           ...(link.forkedSessionId && { forkedSessionId: link.forkedSessionId }),
         },
-        body.prompt,
+        withAnswerOnly(body.prompt),
       );
       // 次からは fork した先で続けられるよう覚えておく
       await deps.sessionStore.set(body.path, { ...link, forkedSessionId: sessionId });

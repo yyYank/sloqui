@@ -1,4 +1,4 @@
-import { ASK_TIMEOUT_MS, type Exec, type Slopper, withAnswerOnly } from "./slopper";
+import { ASK_TIMEOUT_MS, type Exec, type Slopper } from "./slopper";
 
 type CodexEvent = {
   type?: string;
@@ -32,7 +32,7 @@ export function createCodexSlopper(exec: Exec): Slopper {
         "codex",
         ["exec", subcommand, "--json", "-c", 'sandbox_mode="read-only"', id, "-"],
         // 指示文は stdin で渡す（- は stdin から読む指定）
-        { cwd: session.cwd, stdin: withAnswerOnly(prompt), timeoutMs: ASK_TIMEOUT_MS },
+        { cwd: session.cwd, stdin: prompt, timeoutMs: ASK_TIMEOUT_MS },
       );
       const events = parseEvents(stdout);
       const reply = events.filter((e) => e.item?.type === "agent_message").at(-1)?.item?.text;

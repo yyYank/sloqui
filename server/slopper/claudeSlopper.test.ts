@@ -1,13 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { createClaudeSlopper } from "./claudeSlopper";
-import { ASK_TIMEOUT_MS, type Exec, withAnswerOnly } from "./slopper";
+import { ASK_TIMEOUT_MS, type Exec } from "./slopper";
 
 const reply = (result: string, sessionId: string) => ({
   stdout: JSON.stringify({ type: "result", result, session_id: sessionId }),
 });
 
 describe("ClaudeSlopper", () => {
-  // 最初は元のセッションを fork して話し、元の作業セッションには書き込まない。道具は読み取りと Web 検索だけ
+  // 最初は元のセッションを fork して話し、元の作業セッションには書き込まない。道具は読み取りと Web 検索だけ。
+  // 指示文は前置きを付けず、受け取ったまま stdin に渡す
   it("最初は元のセッションを fork し、読み取りと Web 検索の道具だけで答えてもらう", async () => {
     const exec = vi.fn<Exec>().mockResolvedValue(reply("答えです", "forked-1"));
 
@@ -28,7 +29,7 @@ describe("ClaudeSlopper", () => {
         "--allowedTools",
         "WebSearch",
       ],
-      { cwd: "/repo", stdin: withAnswerOnly("質問"), timeoutMs: ASK_TIMEOUT_MS },
+      { cwd: "/repo", stdin: "質問", timeoutMs: ASK_TIMEOUT_MS },
     );
   });
 

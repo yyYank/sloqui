@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApp as createRawApp } from "./app";
 import { JsonCommentStore } from "./store/commentStore";
 import { JsonFolderStore } from "./store/folderStore";
-import type { Slopper } from "./slopper/slopper";
+import { type Slopper, withAnswerOnly } from "./slopper/slopper";
 import { JsonSessionStore } from "./store/sessionStore";
 
 // CLI を動かさず、受け取った内容をそのまま返す Slopper
@@ -258,14 +258,14 @@ describe("app の Slopper との会話", () => {
     return app;
   }
 
-  // 選んだセッションの Slopper に聞き、返事を返す
+  // 選んだセッションの Slopper に、答えるだけにしてもらう前置きを付けて聞き、返事を返す
   it("POST /api/slopper/ask で、選んだセッションに聞いた返事を返す", async () => {
     const app = await linkedApp();
 
     const res = await ask(app, "この行の意図は？");
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ reply: "返事：この行の意図は？" });
+    expect(await res.json()).toEqual({ reply: `返事：${withAnswerOnly("この行の意図は？")}` });
   });
 
   // 2 回目からは、1 回目で fork したセッションの続きとして聞く
