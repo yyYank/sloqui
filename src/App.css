@@ -852,13 +852,15 @@ textarea {
 }
 
 /* slop dump の前に、選んだセッションの会話を確かめるダイアログ */
-/* 一覧を押せるよう、画面の右側に置き、背景は覆わない */
+/* 画面の真ん中に置く。一覧を押せるよう、背景は覆わない */
 .session-preview {
   position: fixed;
-  inset: 16px 16px 16px auto;
+  top: 50%;
+  left: 50%;
   z-index: 10;
   width: 50vw;
-  max-height: none;
+  max-height: 85vh;
+  transform: translate(-50%, -50%);
   margin: 0;
   padding: 0;
   overflow-y: auto;
