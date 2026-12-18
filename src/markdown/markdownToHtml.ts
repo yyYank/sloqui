@@ -1,5 +1,8 @@
 import DOMPurify from "dompurify";
 import { marked } from "marked";
+import { cjkStrong } from "./cjkStrong";
+
+marked.use({ extensions: [cjkStrong] });
 
 // iframe の中から sloqui の画面を離れないよう、リンクは新しいタブで開く
 DOMPurify.addHook("afterSanitizeAttributes", (node) => {

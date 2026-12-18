@@ -46,3 +46,20 @@ describe("renderMarkdown", () => {
     expect(html).not.toContain("onerror");
   });
 });
+
+describe("記号で閉じる太字", () => {
+  // 【】などの記号で閉じた ** のすぐあとに文字が続いても、太字にする（CommonMark のままでは太字にならない）
+  it.each([
+    ["閉じの前が記号", "**【結論】**こういう", "<strong>【結論】</strong>こういう"],
+    ["開きの後が記号", "答えは**「はい」**です", "答えは<strong>「はい」</strong>です"],
+  ])("%sでも太字にする", (_label, markdown, expected) => {
+    expect(renderMarkdown(markdown)).toContain(expected);
+    expect(markdownToHtml(markdown)).toContain(expected);
+  });
+
+  // ふつうの太字と、閉じのない ** はいままでどおり
+  it("ふつうの太字と閉じのない ** は変えない", () => {
+    expect(renderMarkdown("**太字**と*斜体*")).toContain("<strong>太字</strong>と<em>斜体</em>");
+    expect(renderMarkdown("2 ** 3")).toContain("2 ** 3");
+  });
+});
