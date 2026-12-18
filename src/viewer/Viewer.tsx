@@ -1,11 +1,12 @@
 import { ChartNetwork, Settings } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FolderInput } from "../folder/FolderInput";
 import { type Doc, type DocMeta, loadDocs } from "../folder/loadDocs";
 import { type Comment, CommentPanel, type PickedLine } from "../prompt/CommentPanel";
 import { commentsFor } from "../prompt/commentsFor";
 import { fromSaved, type SavedComment, toSaved } from "../prompt/savedComments";
 import { CopyButton } from "../clipboard/CopyButton";
+import { moveSelection } from "../dump/moveSelection";
 import { SlopDump } from "../dump/SlopDump";
 import { initialPath } from "./initialPath";
 import { initialQuery, viewerUrl } from "./viewerUrl";
@@ -33,6 +34,7 @@ export function Viewer() {
   const nextCommentId = useRef(1);
   // 保存してあるコメントを読み込むまでは、保存しない。空のまま保存して消してしまわないようにする
   const commentsLoaded = useRef(false);
+  const fileList = useRef<HTMLUListElement>(null);
 
   const results = useMemo(() => searchDocs(docs, { path: pathQuery, keyword }), [docs, pathQuery, keyword]);
   const selected = docs.find((doc) => doc.path === selectedPath);
@@ -157,6 +159,27 @@ export function Viewer() {
     });
   }
 
+  // 一覧か絞り込みの欄にいるとき、上下のキーで前後のファイルを選ぶ
+  function moveByKey(e: KeyboardEvent<HTMLDivElement>) {
+    const next = moveSelection(
+      results.findIndex((r) => r.path === selectedPath),
+      results.length,
+      e.key,
+    );
+    const result = next === null ? undefined : results[next];
+    if (next === null || !result) {
+      return;
+    }
+    e.preventDefault();
+    setSelectedPath(result.path);
+    const button = fileList.current?.children[next]?.querySelector("button");
+    button?.scrollIntoView({ block: "nearest" });
+    // 一覧の中を移っているときは、選んだ行に focus も移す。絞り込みの欄では打ち続けられるよう動かさない
+    if (fileList.current?.contains(document.activeElement)) {
+      button?.focus();
+    }
+  }
+
   // できた slop dump は一覧に出ていないので、読み直してから選ぶ（選んだ文書は URL にも残る）
   async function showDumped(path: string) {
     const loaded = await show(await fetch("/api/folder"));
@@ -186,7 +209,7 @@ export function Viewer() {
           {docs.length === 0 ? (
             <p className="hint">HTML や Markdown の入ったフォルダの path を入れて Enter を押してください</p>
           ) : (
-            <>
+            <div onKeyDown={moveByKey}>
               <div className="search">
                 <input
                   type="search"
@@ -204,7 +227,7 @@ export function Viewer() {
                   {results.length} / {docs.length} 件
                 </p>
               </div>
-              <ul>
+              <ul ref={fileList}>
                 {results.map((result) => (
                   <li key={result.path}>
                     <div className="file-row">
@@ -237,7 +260,7 @@ export function Viewer() {
                   </li>
                 ))}
               </ul>
-            </>
+            </div>
           )}
         </nav>
       }
