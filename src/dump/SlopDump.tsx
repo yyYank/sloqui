@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { AgentIcon } from "./AgentIcon";
 import { SessionPreviewDialog } from "./SessionPreviewDialog";
 import { recentSessionsUrl, type SessionSummary, sessionRow } from "./sessionRow";
 
@@ -112,7 +113,8 @@ export function SlopDump({ folder, onDumped }: Props) {
                       disabled={pending}
                       title={`${s.cwd}\n${s.sessionId}`}
                     >
-                      <span>
+                      <span className="dump-agent">
+                        <AgentIcon agent={s.agent} />
                         {row.agent} · {row.folder}
                       </span>
                       <span className="dump-prompt">{row.prompt}</span>

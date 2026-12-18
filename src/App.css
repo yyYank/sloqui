@@ -956,3 +956,21 @@ textarea {
   font-size: 12px;
   text-align: center;
 }
+
+/* Claude Code・Codex のアイコン */
+.dump-agent {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.agent-icon {
+  flex: none;
+}
+
+/* Codex のアイコンは黒なので、暗い背景では白くして見えるようにする */
+@media (prefers-color-scheme: dark) {
+  .agent-icon.codex {
+    filter: invert(1);
+  }
+}

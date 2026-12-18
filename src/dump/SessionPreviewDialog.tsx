@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { AgentIcon } from "./AgentIcon";
 import { highlight } from "./highlight";
 import { type SessionSummary, sessionRow } from "./sessionRow";
 
@@ -98,7 +99,8 @@ export function SessionPreviewDialog({ session, query, onClose }: Props) {
     <dialog ref={dialog} className="session-preview" onClose={onClose}>
       <header>
         <div>
-          <strong>
+          <strong className="dump-agent">
+            <AgentIcon agent={session.agent} />
             {row.agent} ／ {row.time}
           </strong>
           <p className="hint">{preview?.cwd || session.cwd}</p>
