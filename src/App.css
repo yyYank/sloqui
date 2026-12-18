@@ -1023,3 +1023,77 @@ textarea {
   padding: 0;
   background: none;
 }
+
+/* プレビューの動き。開くときと会話が替わったときに、少し浮き上がりながらフェードインする */
+.session-preview[open] {
+  animation: preview-open 180ms ease-out;
+}
+
+@keyframes preview-open {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -48%) scale(0.98);
+  }
+}
+
+.preview-turns {
+  transition: opacity 150ms ease;
+}
+
+/* 切り替え中は前の会話を薄くして残す */
+.preview-turns.loading {
+  opacity: 0.45;
+}
+
+.preview-turn {
+  animation: preview-turn-in 260ms ease-out both;
+  animation-delay: calc(var(--i, 0) * 25ms);
+}
+
+@keyframes preview-turn-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* 読み込み中は、見出しの下に細い線を流す */
+.preview-loading {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  overflow: hidden;
+}
+
+.preview-loading::after {
+  display: block;
+  width: 30%;
+  height: 100%;
+  background: var(--accent);
+  animation: preview-loading 900ms ease-in-out infinite;
+  content: "";
+}
+
+@keyframes preview-loading {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+
+/* OS で動きを減らす設定にしているときは動かさない */
+@media (prefers-reduced-motion: reduce) {
+  .session-preview[open],
+  .preview-turn,
+  .preview-loading::after {
+    animation: none;
+  }
+
+  .preview-turns {
+    transition: none;
+  }
+}

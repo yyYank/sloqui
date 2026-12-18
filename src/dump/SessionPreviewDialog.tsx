@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { AgentIcon } from "./AgentIcon";
 import { renderMarkdown } from "../markdown/markdownToHtml";
 import { highlightHtml } from "./highlight";
@@ -7,6 +7,9 @@ import { type SessionSummary, sessionRow } from "./sessionRow";
 type Turn = { role: "user" | "assistant"; text: string; at: string; truncated?: boolean };
 
 type Preview = { cwd: string; head: Turn[]; tail: Turn[]; omitted: boolean };
+
+// 上から順にフェードインさせるときの、遅らせる順番の上限。それより後ろは同時に出す
+const STAGGER_LIMIT = 10;
 
 type Props = {
   session: SessionSummary;
@@ -23,11 +26,15 @@ function formatAt(iso: string): string {
     : "";
 }
 
-function Turns({ turns, query }: { turns: Turn[]; query: string }) {
+function Turns({ turns, query, offset }: { turns: Turn[]; query: string; offset: number }) {
   return (
     <>
       {turns.map((turn, i) => (
-        <li key={i} className={`preview-turn ${turn.role}`}>
+        <li
+          key={i}
+          className={`preview-turn ${turn.role}`}
+          style={{ "--i": Math.min(offset + i, STAGGER_LIMIT) } as CSSProperties}
+        >
           <span className="preview-turn-label">
             {ROLE_LABEL[turn.role]} ／ {formatAt(turn.at)}
           </span>
@@ -46,7 +53,9 @@ function Turns({ turns, query }: { turns: Turn[]; query: string }) {
 // slop dump する前に、選んだセッションの指示と応答の履歴を確かめるダイアログ
 export function SessionPreviewDialog({ session, query, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [preview, setPreview] = useState<Preview | null>(null);
+  // 表示している会話。切り替え中も前の会話を消さずに残し、ちらつかせない
+  const [preview, setPreview] = useState<(Preview & { id: string }) | null>(null);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const row = sessionRow(session);
 
@@ -66,8 +75,9 @@ export function SessionPreviewDialog({ session, query, onClose }: Props) {
   useEffect(() => {
     // 選ぶのが速くて返事が前後しても、最後に選んだ分だけを出す
     let latest = true;
-    setPreview(null);
+    setLoading(true);
     setError(null);
+    const id = `${session.agent}:${session.sessionId}`;
     const params = new URLSearchParams({ agent: session.agent, sessionId: session.sessionId });
     void fetch(`/api/sessions/preview?${params}`)
       .then(async (res) => {
@@ -75,13 +85,19 @@ export function SessionPreviewDialog({ session, query, onClose }: Props) {
         if (!latest) {
           return;
         }
+        setLoading(false);
         if (res.ok) {
-          setPreview(body as Preview);
+          setPreview({ ...(body as Preview), id });
         } else {
           setError((body as { error?: string }).error ?? "会話を読めませんでした");
         }
       })
-      .catch(() => latest && setError("サーバーにつながりません"));
+      .catch(() => {
+        if (latest) {
+          setLoading(false);
+          setError("サーバーにつながりません");
+        }
+      });
     return () => {
       latest = false;
     };
@@ -95,22 +111,24 @@ export function SessionPreviewDialog({ session, query, onClose }: Props) {
             <AgentIcon agent={session.agent} />
             {row.agent} ／ {row.time}
           </strong>
-          <p className="hint">{preview?.cwd || session.cwd}</p>
+          <p className="hint">{session.cwd}</p>
           <p className="hint">sessionId：{session.sessionId}</p>
         </div>
         <button type="button" onClick={() => dialog.current?.close()}>
           閉じる（Esc）
         </button>
+        {loading && <div className="preview-loading" role="progressbar" aria-label="会話を読み込んでいます" />}
       </header>
       {error ? (
         <p className="error">{error}</p>
       ) : preview === null ? (
         <p className="hint">会話を読み込んでいます…</p>
       ) : (
-        <ol className="preview-turns">
-          <Turns turns={preview.head} query={query} />
+        // 会話が替わったら作り直して、フェードインをやり直す
+        <ol key={preview.id} className={`preview-turns${loading ? " loading" : ""}`}>
+          <Turns turns={preview.head} query={query} offset={0} />
           {preview.omitted && <li className="preview-omitted">間のやりとりを省いています</li>}
-          <Turns turns={preview.tail} query={query} />
+          <Turns turns={preview.tail} query={query} offset={preview.head.length} />
           {preview.head.length + preview.tail.length === 0 && <li className="hint">指示と応答がありません</li>}
         </ol>
       )}
