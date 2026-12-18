@@ -1,10 +1,8 @@
 import { writeFile } from "node:fs/promises";
 import type { SlopperKind } from "../slopper/traceSloppers";
 
-// 元のセッションを fork した先に、引き継ぎの文書を書いてもらう指示。ファイルはサーバーが書くので、本文だけを返してもらう
-export const DUMP_PROMPT = `sloqui から、このセッションの引き継ぎの文書を頼まれました。ファイルは編集せず、Markdown の本文だけを返してください。
-
-次の見出しで書いてください。
+// 引き継ぎの文書に書いてほしいこと
+const DUMP_OUTLINE = `次の見出しで書いてください。
 - 目的（何を頼まれていたか）
 - 決まったこと（人間が出した判断と、その理由）
 - やったこと（変えたファイル・動かしたもの）
@@ -12,6 +10,22 @@ export const DUMP_PROMPT = `sloqui から、このセッションの引き継ぎ
 - 決まっていないこと
 
 人間が言ったことと、あなたが補ったことは分けて書いてください。`;
+
+// 元のセッションを fork した先に、引き継ぎの文書を返事として書いてもらう指示（ファイルを書けない Codex 用）
+export const DUMP_PROMPT = `sloqui から、このセッションの引き継ぎの文書を頼まれました。ファイルは編集せず、Markdown の本文だけを返してください。
+
+${DUMP_OUTLINE}`;
+
+// 引き継ぎの文書を、決まった 1 ファイルに書いてもらう指示（Claude Code 用）。
+// 返事は会話のルール（フック）で短くされることがあるので、本文はファイルで受け取る
+export function dumpFilePrompt(path: string): string {
+  return `sloqui から、このセッションの引き継ぎの文書を頼まれました。次のファイルに、Markdown で書いてください。
+${path}
+
+ほかのファイルは作ったり編集したりしないでください。書き終えたら、返事は一言でかまいません。
+
+${DUMP_OUTLINE}`;
+}
 
 const pad = (n: number) => String(n).padStart(2, "0");
 

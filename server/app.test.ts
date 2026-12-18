@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApp as createRawApp } from "./app";
 import { JsonCommentStore } from "./store/commentStore";
 import { JsonFolderStore } from "./store/folderStore";
-import { DUMP_PROMPT } from "./dump/slopDump";
+import { DUMP_PROMPT, dumpFilePrompt } from "./dump/slopDump";
 import { type Slopper, withAnswerOnly } from "./slopper/slopper";
 import { JsonSessionStore } from "./store/sessionStore";
 
@@ -281,12 +281,16 @@ describe("app の slop dump", () => {
     await rm(home, { recursive: true, force: true });
   });
 
-  // 聞かれた内容を覚え、決まった返事をする Slopper
+  // 聞かれた内容を覚える Slopper。書いてよいファイルを渡されたらそこに本文を書き、なければ本文を返事にする
   function recordingSlopper() {
-    const calls: { session: unknown; prompt: string }[] = [];
+    const calls: { session: unknown; prompt: string; options?: unknown }[] = [];
     const slopper: Slopper = {
-      ask: async (session, prompt) => {
-        calls.push({ session, prompt });
+      ask: async (session, prompt, options) => {
+        calls.push({ session, prompt, ...(options && { options }) });
+        if (options?.writableFile) {
+          await writeFile(options.writableFile, "# 引き継ぎ\n");
+          return { reply: "書きました", sessionId: session.forkedSessionId ?? "forked-1" };
+        }
         return { reply: "# 引き継ぎ\n", sessionId: session.forkedSessionId ?? "forked-1" };
       },
     };
@@ -307,19 +311,72 @@ describe("app の slop dump", () => {
     });
   }
 
-  // 元のセッションを fork して引き継ぎを書いてもらい、先頭に元の情報を付けて、開いているフォルダに保存する
-  it("POST /api/dump で、slop dump を保存して path を返す", async () => {
+  // Claude Code には、元のセッションを fork して dump 先の 1 ファイルに引き継ぎを書いてもらい、先頭に元の情報を付ける。
+  // 返事は会話のルール（フック）で短くされることがあるので、本文は返事ではなくファイルから取る
+  it("POST /api/dump で、Claude Code に dump 先のファイルへ書いてもらい path を返す", async () => {
     const { calls, sloppers } = recordingSlopper();
     const app = await openedApp(sloppers);
+    const path = join(work, dumpName);
 
     const res = await dump(app, { agent: "claude", sessionId: "s1", dir: "~/work" });
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ path: join(work, dumpName) });
-    expect(calls).toEqual([{ session: { sessionId: "s1", cwd: "/repo" }, prompt: DUMP_PROMPT }]);
-    expect(await readFile(join(work, dumpName), "utf8")).toBe(
+    expect(await res.json()).toEqual({ path });
+    expect(calls).toEqual([
+      { session: { sessionId: "s1", cwd: "/repo" }, prompt: dumpFilePrompt(path), options: { writableFile: path } },
+    ]);
+    expect(await readFile(path, "utf8")).toBe(
       "> slop dump：claude のセッション s1（cwd: /repo）から 2026-12-18 09:05 に作成\n\n# 引き継ぎ\n",
     );
+  });
+
+  // Codex は読み取り専用で動かすので、返事の本文をサーバーが保存する
+  it("Codex では、返事の本文をサーバーが保存する", async () => {
+    await mkdir(join(home, ".codex", "sessions", "2026"), { recursive: true });
+    await writeFile(
+      join(home, ".codex", "sessions", "2026", "rollout-c1.jsonl"),
+      `${JSON.stringify({ type: "session_meta", payload: { id: "c1", cwd: "/api" } })}\n`,
+    );
+    const { calls, sloppers } = recordingSlopper();
+    const app = await openedApp(sloppers);
+    const path = join(work, "slop-dump-codex-c1-20261218-0905.md");
+
+    const res = await dump(app, { agent: "codex", sessionId: "c1", dir: "~/work" });
+
+    expect(await res.json()).toEqual({ path });
+    expect(calls).toEqual([{ session: { sessionId: "c1", cwd: "/api" }, prompt: DUMP_PROMPT }]);
+    expect(await readFile(path, "utf8")).toBe(
+      "> slop dump：codex のセッション c1（cwd: /api）から 2026-12-18 09:05 に作成\n\n# 引き継ぎ\n",
+    );
+  });
+
+  // Claude Code がファイルを書かずに終わったら、失敗にして対応も残さない
+  it("Claude Code がファイルを書かなかったら 502 にする", async () => {
+    const silent: Slopper = { ask: async () => ({ reply: "書けませんでした", sessionId: "forked-1" }) };
+    const app = await openedApp({ claude: silent, codex: silent });
+
+    const res = await dump(app, { agent: "claude", sessionId: "s1", dir: "~/work" });
+    const sessions = await (await app.request(`/api/sessions?path=${encodeURIComponent(join(work, dumpName))}`)).json();
+
+    expect(res.status).toBe(502);
+    expect(await readdir(work)).toEqual(["notes"]);
+    expect(sessions).toMatchObject({ error: "ファイルが見つかりません" });
+  });
+
+  // ファイルを書いたあとで CLI が失敗で終わったら、書きかけのファイルを消す
+  it("書いたあとに失敗したら、ファイルを残さない", async () => {
+    const halfway: Slopper = {
+      ask: async (_session, _prompt, options) => {
+        await writeFile(options?.writableFile ?? "", "書きかけ");
+        throw new Error("タイムアウトしました");
+      },
+    };
+    const app = await openedApp({ claude: halfway, codex: halfway });
+
+    const res = await dump(app, { agent: "claude", sessionId: "s1", dir: "~/work" });
+
+    expect(res.status).toBe(502);
+    expect(await readdir(work)).toEqual(["notes"]);
   });
 
   // 保存した md は一覧に出て、元のセッションと fork 先が対応として残る

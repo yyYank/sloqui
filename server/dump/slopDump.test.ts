@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { DUMP_PROMPT, dumpDocument, dumpFileName, saveDump } from "./slopDump";
+import { DUMP_PROMPT, dumpDocument, dumpFileName, dumpFilePrompt, saveDump } from "./slopDump";
 
 const at = new Date(2026, 11, 18, 9, 5);
 
@@ -11,6 +11,15 @@ describe("slopDump", () => {
   it("指示文は、編集せず本文だけを返すよう頼む", () => {
     expect(DUMP_PROMPT).toContain("ファイルは編集せず、Markdown の本文だけを返してください");
     expect(DUMP_PROMPT).toContain("決まっていないこと");
+  });
+
+  // ファイルに書いてもらう指示は、書く先の path と見出しを伝え、ほかのファイルは触らないよう頼む
+  it("ファイルに書いてもらう指示は、書く先と見出しを伝える", () => {
+    const prompt = dumpFilePrompt("/work/slop-dump.md");
+
+    expect(prompt).toContain("/work/slop-dump.md");
+    expect(prompt).toContain("ほかのファイルは作ったり編集したりしないでください");
+    expect(prompt).toContain("決まっていないこと");
   });
 
   // ファイル名は、エージェント・セッション ID の先頭 8 文字・作った日時から作る

@@ -1,8 +1,8 @@
-import { readFile, realpath, stat } from "node:fs/promises";
+import { readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { basename, isAbsolute, join, relative, resolve } from "node:path";
 import { Hono } from "hono";
 import { csrf } from "hono/csrf";
-import { DUMP_PROMPT, dumpDocument, dumpFileName, saveDump } from "./dump/slopDump";
+import { DUMP_PROMPT, dumpDocument, dumpFileName, dumpFilePrompt, saveDump } from "./dump/slopDump";
 import { completeDir } from "./folder/completeDir";
 import { expandHome } from "./folder/expandHome";
 import { type DocMeta, scanFolder } from "./folder/scanFolder";
@@ -202,13 +202,24 @@ export function createApp(deps: AppDeps) {
     ) {
       return c.json({ error: `同じ名前のファイルがあります: ${basename(path)}` }, 409);
     }
+    // Claude Code の返事は会話のルール（フック）で短くされることがあるので、dump 先の 1 ファイルに書いてもらう。
+    // Codex は読み取り専用で動かすので、返事の本文をサーバーが保存する
+    const writesFile = source.agent === "claude";
     try {
       // 元の作業セッションには書き込まないよう、fork して頼む
       const { reply, sessionId: forkedSessionId } = await deps.sloppers[source.agent].ask(
         { sessionId: source.sessionId, cwd: source.cwd },
-        DUMP_PROMPT,
+        writesFile ? dumpFilePrompt(path) : DUMP_PROMPT,
+        ...(writesFile ? [{ writableFile: path }] : []),
       );
-      if (!(await saveDump(path, dumpDocument(source, at, reply)))) {
+      if (writesFile) {
+        const written = await readFile(path, "utf8").catch(() => null);
+        if (written === null) {
+          throw new Error(`slop dump のファイルが書かれませんでした。返事: ${reply}`);
+        }
+        // 元をたどれるよう、先頭の 1 行はサーバーが付ける
+        await writeFile(path, dumpDocument(source, at, written));
+      } else if (!(await saveDump(path, dumpDocument(source, at, reply)))) {
         return c.json({ error: `同じ名前のファイルがあります: ${basename(path)}` }, 409);
       }
       // 続きの会話は、slop dump を書いた文脈が残る fork 先でする
@@ -220,6 +231,10 @@ export function createApp(deps: AppDeps) {
       });
       return c.json({ path });
     } catch (error) {
+      // 書きかけのファイルを残さない。先に同じ名前がないことを確かめているので、消すのはこの dump で書いたものだけ
+      if (writesFile) {
+        await rm(path, { force: true });
+      }
       // 失敗は画面に出すだけでなく、サーバーのログにも残す
       console.error("[sloqui] slop dump に失敗しました", error);
       return c.json({ error: error instanceof Error ? error.message : String(error) }, 502);
