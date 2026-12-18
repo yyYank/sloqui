@@ -79,13 +79,19 @@ export function createApp(deps: AppDeps) {
   const isListed = (path: unknown): path is string => typeof path === "string" && docs.some((d) => d.path === path);
 
   // slop dump の元に選べる、最近のセッションと記録がある月を返す。
-  // query があれば、その語が記録に出てくるものに絞る。month（YYYY-MM）があれば、その月に最後に動いたものに絞る
+  // query があれば、その語が記録に出てくるものに絞る。month（YYYY-MM）があれば、その月に始めたものに絞る。
+  // before（前の応答の nextBefore）があれば、その日時より古いものから続きを返す
   app.get("/api/sessions/recent", async (c) => {
     const month = c.req.query("month") || undefined;
     if (month && !MONTH_PATTERN.test(month)) {
       return c.json({ error: "month は YYYY-MM の形で渡してください" }, 400);
     }
-    return c.json(await listSessions(deps.sessionRoots, { query: c.req.query("query") || undefined, month }));
+    const beforeParam = c.req.query("before");
+    const before = beforeParam ? new Date(beforeParam) : undefined;
+    if (before && Number.isNaN(before.getTime())) {
+      return c.json({ error: "before は日時の形で渡してください" }, 400);
+    }
+    return c.json(await listSessions(deps.sessionRoots, { query: c.req.query("query") || undefined, month, before }));
   });
 
   // slop dump の前に中身を確かめられるよう、選んだセッションの指示と応答を返す。記録の path は画面から受け取らない

@@ -282,7 +282,7 @@ describe("app の最近のセッション", () => {
   it("query の語が出てこなければ空を返す", async () => {
     const res = await createApp(home).request(`/api/sessions/recent?query=${encodeURIComponent("出てこない語")}`);
 
-    expect(await res.json()).toEqual({ sessions: [], months: [] });
+    expect(await res.json()).toEqual({ sessions: [], months: [], nextBefore: null });
   });
 
   // month でセッションを始めた月に絞り、応答にセッションを始めた月の一覧を載せる
@@ -298,6 +298,28 @@ describe("app の最近のセッション", () => {
     const body = (await res.json()) as { sessions: { sessionId: string }[]; months: string[] };
     expect(body.sessions.map((s) => s.sessionId)).toEqual(["s1"]);
     expect(body.months).toEqual(["2026-12"]);
+  });
+
+  // before を渡すと、その日時より古いものから返す
+  it("GET /api/sessions/recent で、before より古いものを返す", async () => {
+    const old = await createApp(home).request(
+      `/api/sessions/recent?before=${encodeURIComponent("2000-01-01T00:00:00Z")}`,
+    );
+    const now = await createApp(home).request(
+      `/api/sessions/recent?before=${encodeURIComponent("2999-01-01T00:00:00Z")}`,
+    );
+
+    expect(await old.json()).toMatchObject({ sessions: [], nextBefore: null });
+    expect(((await now.json()) as { sessions: { sessionId: string }[] }).sessions.map((s) => s.sessionId)).toEqual([
+      "s1",
+    ]);
+  });
+
+  // 日時として読めない before は 400 にする
+  it("日時として読めない before は 400 にする", async () => {
+    const res = await createApp(home).request("/api/sessions/recent?before=abc");
+
+    expect(res.status).toBe(400);
   });
 
   // YYYY-MM の形でない month は 400 にする

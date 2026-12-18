@@ -129,11 +129,13 @@ function monthOf(date: Date): string {
 
 // 最近のセッションを新しい順に返す。query があれば、その語が記録に出てくるセッションに絞る。
 // month があれば、その月に始めたセッションに絞る（並びは最後に動いた日時の新しい順のまま）。
-// months はセッションを始めた月の一覧（新しい順）。月を選んだあとも切り替えられるよう、month では絞らない
+// before があれば、記録のファイルの更新日時がそれより古いものから続きを返す。
+// months はセッションを始めた月の一覧（新しい順）。月を選んだあとも切り替えられるよう、month・before では絞らない。
+// nextBefore は、続きを読むときに before に渡す日時。続きがなければ null
 export async function listSessions(
   roots: SlopperRoots,
-  { query, month }: { query?: string; month?: string } = {},
-): Promise<{ sessions: SessionSummary[]; months: string[] }> {
+  { query, month, before }: { query?: string; month?: string; before?: Date } = {},
+): Promise<{ sessions: SessionSummary[]; months: string[]; nextBefore: string | null }> {
   const find = (dir: string) => (query ? grepLogs(query, dir) : allLogs(dir));
   const [claudePaths, codexPaths] = await Promise.all([find(roots.claude), find(roots.codex)]);
   // Claude Code のセッションは <roots.claude>/<cwd>/<sessionId>.jsonl。その下のフォルダはサブエージェントなどの記録
@@ -145,19 +147,25 @@ export async function listSessions(
   );
   const months = [...new Set(all.flatMap((log) => (log.startedAt ? [monthOf(log.startedAt)] : [])))].sort().reverse();
   // 始めた日時が取れない記録は、月で絞り込んでいるときは出さない
-  const logs = month ? all.filter((log) => log.startedAt && monthOf(log.startedAt) === month) : all;
+  const inMonth = month ? all.filter((log) => log.startedAt && monthOf(log.startedAt) === month) : all;
+  // 続きを読むときは、前の応答の最後の 1 件より古い記録から読む
+  const logs = before ? inMonth.filter((log) => log.mtime.getTime() < before.getTime()) : inMonth;
 
   // 全部の記録を読むと遅いので、新しい順に読み、一覧に出せるものが 50 件そろったら止める
   const sessions: SessionSummary[] = [];
+  let read = 0;
   for (const log of logs) {
     if (sessions.length >= LIMIT) {
       break;
     }
+    read++;
     const entries = await readHead(log.path, HEAD_BYTES).catch(() => [] as Entry[]);
     const summary = log.agent === "claude" ? summarizeClaude(entries, log) : summarizeCodex(entries, log);
     if (summary) {
       sessions.push(summary);
     }
   }
-  return { sessions, months };
+  // まだ読んでいない記録が残っていれば、返した最後の 1 件の日時を続きの位置にする
+  const nextBefore = read < logs.length ? (sessions.at(-1)?.lastActiveAt ?? null) : null;
+  return { sessions, months, nextBefore };
 }

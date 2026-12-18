@@ -127,6 +127,58 @@ describe("listSessions", () => {
     expect(sessions[0]?.sessionId).toBe("s54");
   });
 
+  // 55 件のセッションを、1 分ずつずらした最後の日時で置く（s00 が一番古い）
+  async function put55(startedAt?: (i: number) => Date) {
+    for (let i = 0; i < 55; i++) {
+      const id = `s${String(i).padStart(2, "0")}`;
+      await put(
+        join(roots.claude, "-work-app", `${id}.jsonl`),
+        claudeLog(id, "/work/app", i % 2 === 0 ? "偶数の指示" : "奇数の指示", startedAt?.(i)),
+        `2026-12-02T01:${String(i).padStart(2, "0")}:00Z`,
+      );
+    }
+  }
+
+  // 読んでいない記録が残っていれば、nextBefore に返した最後の 1 件の lastActiveAt を返す。
+  // before を渡すと、その日時より古いものから続きを返し、前の応答と重ならない。続きがなくなれば nextBefore は null
+  it("before で続きを返し、続きがなくなれば nextBefore を null にする", async () => {
+    await put55();
+
+    const first = await listSessions(roots);
+    expect(first.sessions.at(-1)?.sessionId).toBe("s05");
+    expect(first.nextBefore).toBe("2026-12-02T01:05:00.000Z");
+
+    const second = await listSessions(roots, { before: new Date(first.nextBefore ?? "") });
+    expect(second.sessions.map((s) => s.sessionId)).toEqual(["s04", "s03", "s02", "s01", "s00"]);
+    expect(second.nextBefore).toBeNull();
+  });
+
+  // ちょうど読み終えたときも、続きはないので nextBefore は null
+  it("記録を全部読んだら nextBefore を null にする", async () => {
+    await put(
+      join(roots.claude, "-work-app", "s1.jsonl"),
+      claudeLog("s1", "/work/app", "指示"),
+      "2026-12-02T01:00:00Z",
+    );
+
+    expect((await listSessions(roots)).nextBefore).toBeNull();
+  });
+
+  // before と query・month を一緒に渡すと、絞り込んだ中での続きを返す
+  it("before と query・month を一緒に渡すと、絞り込んだ中の続きを返す", async () => {
+    // 偶数は 12 月、奇数は 11 月に始めた
+    await put55((i) => (i % 2 === 0 ? new Date(2026, 11, 1, 12) : new Date(2026, 10, 1, 12)));
+
+    const { sessions, nextBefore } = await listSessions(roots, {
+      query: "偶数",
+      month: "2026-12",
+      before: new Date("2026-12-02T01:10:00Z"),
+    });
+
+    expect(sessions.map((s) => s.sessionId)).toEqual(["s08", "s06", "s04", "s02", "s00"]);
+    expect(nextBefore).toBeNull();
+  });
+
   // sessionId・cwd が取れない記録と、Claude Code・Codex のサブエージェントの記録は出さない
   it("ID のない記録とサブエージェントの記録を除く", async () => {
     await put(
@@ -203,6 +255,7 @@ describe("listSessions", () => {
     expect(await listSessions({ claude: join(base, "none1"), codex: join(base, "none2") })).toEqual({
       sessions: [],
       months: [],
+      nextBefore: null,
     });
   });
 
