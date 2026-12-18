@@ -964,6 +964,14 @@ textarea {
   padding-left: 20px;
 }
 
+.preview-md ul {
+  list-style: disc;
+}
+
+.preview-md ol {
+  list-style: decimal;
+}
+
 .preview-md pre {
   padding: 8px;
   overflow-x: auto;

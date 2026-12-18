@@ -1,4 +1,5 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AgentIcon } from "./AgentIcon";
 import { moveSelection } from "./moveSelection";
 import { SessionPreviewDialog } from "./SessionPreviewDialog";
@@ -166,9 +167,14 @@ export function SlopDump({ folder, onDumped }: Props) {
           </button>
           {error && <p className="error">{error}</p>}
           {/* slop dump を待っている間は、プレビューを開かない。開いたまま別のセッションを選ぶと、その会話に切り替える */}
-          {previewing && chosen && !pending && (
-            <SessionPreviewDialog session={chosen} query={query} onClose={() => setPreviewing(false)} />
-          )}
+          {/* 左の一覧（.file-list）の CSS が応答の箇条書きなどにかからないよう、body の直下に出す */}
+          {previewing &&
+            chosen &&
+            !pending &&
+            createPortal(
+              <SessionPreviewDialog session={chosen} query={query} onClose={() => setPreviewing(false)} />,
+              document.body,
+            )}
         </div>
       )}
     </section>
