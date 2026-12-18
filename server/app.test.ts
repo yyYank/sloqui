@@ -215,6 +215,45 @@ describe("app のセッション", () => {
   });
 });
 
+describe("app の最近のセッション", () => {
+  let home: string;
+
+  beforeEach(async () => {
+    home = await mkdtemp(join(tmpdir(), "sloqui-app-recent-"));
+    await mkdir(join(home, ".claude", "projects", "-repo"), { recursive: true });
+    const lines = [
+      { type: "user", sessionId: "s1", cwd: "/repo", message: { content: "slop dump を作って" } },
+      { type: "assistant", sessionId: "s1", cwd: "/repo", message: { content: [{ type: "text", text: "はい" }] } },
+    ];
+    await writeFile(
+      join(home, ".claude", "projects", "-repo", "s1.jsonl"),
+      `${lines.map((l) => JSON.stringify(l)).join("\n")}\n`,
+    );
+  });
+
+  afterEach(async () => {
+    await rm(home, { recursive: true, force: true });
+  });
+
+  // 記録から作った最近のセッションの一覧を返す
+  it("GET /api/sessions/recent で、最近のセッションを返す", async () => {
+    const res = await createApp(home).request("/api/sessions/recent");
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { sessions: { agent: string; sessionId: string; firstPrompt: string }[] };
+    expect(body.sessions.map((s) => [s.agent, s.sessionId, s.firstPrompt])).toEqual([
+      ["claude", "s1", "slop dump を作って"],
+    ]);
+  });
+
+  // query の語が記録に出てこないセッションは返さない
+  it("query の語が出てこなければ空を返す", async () => {
+    const res = await createApp(home).request(`/api/sessions/recent?query=${encodeURIComponent("出てこない語")}`);
+
+    expect(await res.json()).toEqual({ sessions: [] });
+  });
+});
+
 describe("app の Slopper との会話", () => {
   let home: string;
   let plan: string;

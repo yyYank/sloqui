@@ -5,6 +5,7 @@ import { csrf } from "hono/csrf";
 import { completeDir } from "./folder/completeDir";
 import { expandHome } from "./folder/expandHome";
 import { type DocMeta, scanFolder } from "./folder/scanFolder";
+import { listSessions } from "./slopper/listSessions";
 import { type Slopper, withAnswerOnly } from "./slopper/slopper";
 import { type SlopperKind, type SlopperRoots, traceSloppers } from "./slopper/traceSloppers";
 import { type JsonCommentStore, parseComments } from "./store/commentStore";
@@ -70,6 +71,11 @@ export function createApp(deps: AppDeps) {
   });
 
   const isListed = (path: unknown): path is string => typeof path === "string" && docs.some((d) => d.path === path);
+
+  // slop dump の元に選べる、最近のセッションを返す。query があれば、その語が記録に出てくるものに絞る
+  app.get("/api/sessions/recent", async (c) => {
+    return c.json({ sessions: await listSessions(deps.sessionRoots, c.req.query("query") || undefined) });
+  });
 
   // そのファイルを書いたセッションの候補と、選んであるセッションを返す
   app.get("/api/sessions", async (c) => {
