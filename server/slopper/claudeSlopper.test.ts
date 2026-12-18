@@ -68,7 +68,7 @@ describe("ClaudeSlopper", () => {
       "--tools",
       "Read,Grep,Glob,WebSearch,Write",
       "--allowedTools",
-      "WebSearch,Write(//work/dump.md)",
+      "WebSearch,Edit(//work/dump.md)",
       "--permission-mode",
       "dontAsk",
     ]);

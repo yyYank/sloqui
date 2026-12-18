@@ -16,13 +16,14 @@ export function createClaudeSlopper(exec: Exec): Slopper {
         : ["--resume", session.sessionId, "--fork-session"];
       // 書いてよいファイルがあれば、そのファイルへの Write だけを許す。
       // 許していない操作は、ユーザーの設定の許可モードによらず、聞かずに断るモード（dontAsk）にする。
-      // 許可の規則では、// で始まる path がファイルシステムの絶対 path になる
+      // 許可の規則では、// で始まる path がファイルシステムの絶対 path になる。
+      // Write(path) の規則はどのファイルにも当てはまらないので、Write も含めてファイルを書くツールに当てはまる Edit(path) で書く
       const tools = options.writableFile
         ? [
             "--tools",
             `${READ_ONLY_TOOLS},Write`,
             "--allowedTools",
-            `${PRE_ALLOWED_TOOLS},Write(/${options.writableFile})`,
+            `${PRE_ALLOWED_TOOLS},Edit(/${options.writableFile})`,
             "--permission-mode",
             "dontAsk",
           ]
