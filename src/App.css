@@ -935,11 +935,40 @@ textarea {
   font-size: 11px;
 }
 
-.preview-turn p {
+.preview-turn > .hint {
   margin: 2px 0 0;
+  font-size: 12px;
+}
+
+.preview-md {
   font-size: 13px;
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.preview-md > :first-child {
+  margin-top: 2px;
+}
+
+.preview-md > :last-child {
+  margin-bottom: 0;
+}
+
+.preview-md p,
+.preview-md ul,
+.preview-md ol {
+  margin: 4px 0;
+}
+
+.preview-md ul,
+.preview-md ol {
+  padding-left: 20px;
+}
+
+.preview-md pre {
+  padding: 8px;
+  overflow-x: auto;
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
 }
 
 .preview-turn mark {
@@ -973,4 +1002,16 @@ textarea {
   .agent-icon.codex {
     filter: invert(1);
   }
+}
+
+.preview-md code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--surface-alt);
+  font-size: 12px;
+}
+
+.preview-md pre code {
+  padding: 0;
+  background: none;
 }

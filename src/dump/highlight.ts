@@ -22,3 +22,33 @@ export function highlight(text: string, word: string): Segment[] {
   }
   return segments;
 }
+
+// 消毒済みの HTML の、文字の部分だけで語を <mark> で囲む。属性やタグの名前には触れない
+export function highlightHtml(html: string, word: string): string {
+  if (!word.trim()) {
+    return html;
+  }
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  const walker = document.createTreeWalker(template.content, NodeFilter.SHOW_TEXT);
+  const textNodes: Text[] = [];
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    textNodes.push(node as Text);
+  }
+  for (const node of textNodes) {
+    const segments = highlight(node.data, word);
+    if (!segments.some((s) => s.hit)) {
+      continue;
+    }
+    const parts = segments.map((s) => {
+      if (!s.hit) {
+        return document.createTextNode(s.text);
+      }
+      const mark = document.createElement("mark");
+      mark.textContent = s.text;
+      return mark;
+    });
+    node.replaceWith(...parts);
+  }
+  return template.innerHTML;
+}

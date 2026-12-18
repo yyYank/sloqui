@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AgentIcon } from "./AgentIcon";
-import { highlight } from "./highlight";
+import { renderMarkdown } from "../markdown/markdownToHtml";
+import { highlightHtml } from "./highlight";
 import { type SessionSummary, sessionRow } from "./sessionRow";
 
 type Turn = { role: "user" | "assistant"; text: string; at: string; truncated?: boolean };
@@ -22,17 +23,6 @@ function formatAt(iso: string): string {
     : "";
 }
 
-// AI の出力は外から来た文章なので、HTML として差し込まず、文字のまま出す
-function Highlighted({ text, query }: { text: string; query: string }) {
-  return (
-    <>
-      {highlight(text, query).map((segment, i) =>
-        segment.hit ? <mark key={i}>{segment.text}</mark> : <span key={i}>{segment.text}</span>,
-      )}
-    </>
-  );
-}
-
 function Turns({ turns, query }: { turns: Turn[]; query: string }) {
   return (
     <>
@@ -41,10 +31,12 @@ function Turns({ turns, query }: { turns: Turn[]; query: string }) {
           <span className="preview-turn-label">
             {ROLE_LABEL[turn.role]} ／ {formatAt(turn.at)}
           </span>
-          <p>
-            <Highlighted text={turn.text} query={query} />
-            {turn.truncated && <span className="hint">…（以下を省いています）</span>}
-          </p>
+          {/* AI の出力は外から来た文章なので、Markdown を HTML にしたら消毒してから出す。語はその文字の部分だけで目立たせる */}
+          <div
+            className="preview-md"
+            dangerouslySetInnerHTML={{ __html: highlightHtml(renderMarkdown(turn.text), query) }}
+          />
+          {turn.truncated && <p className="hint">…（以下を省いています）</p>}
         </li>
       ))}
     </>
