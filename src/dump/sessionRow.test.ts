@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { keepMonth, monthLabel, recentSessionsUrl, sessionRow } from "./sessionRow";
+import {
+  appendSessions,
+  keepMonth,
+  monthLabel,
+  recentSessionsUrl,
+  sessionRow,
+  type SessionSummary,
+} from "./sessionRow";
 
 describe("sessionRow", () => {
   // 一覧の 1 件には、エージェント・cwd のフォルダ名・最初の指示の先頭・最後の日時を出す
@@ -81,5 +88,40 @@ describe("monthLabel", () => {
   // 月の選択肢は、始めた月だと分かる文言にし、月の先頭の 0 は付けない
   it("年と月を、始めた月として出す", () => {
     expect(monthLabel("2026-03")).toBe("2026年3月に始めた");
+  });
+});
+
+describe("recentSessionsUrl の続き", () => {
+  // 続きを読むときは、前の応答の nextBefore を before に付ける
+  it("before を付ける", () => {
+    expect(recentSessionsUrl("slop", "2026-11", "2026-11-30T01:00:00.000Z")).toBe(
+      "/api/sessions/recent?query=slop&month=2026-11&before=2026-11-30T01%3A00%3A00.000Z",
+    );
+  });
+});
+
+describe("appendSessions", () => {
+  const session = (agent: "claude" | "codex", sessionId: string, firstPrompt = ""): SessionSummary => ({
+    agent,
+    sessionId,
+    cwd: "/w",
+    firstPrompt,
+    startedAt: null,
+    lastActiveAt: "",
+  });
+
+  // 続きを後ろに足し、同じセッションは先に出ている方を残す。agent が違えば別のセッション
+  it("後ろに足し、同じセッションは先の方を残す", () => {
+    const merged = appendSessions(
+      [session("claude", "s1", "先"), session("claude", "s2")],
+      [session("claude", "s1", "後"), session("codex", "s1"), session("claude", "s3")],
+    );
+
+    expect(merged.map((s) => [s.agent, s.sessionId, s.firstPrompt])).toEqual([
+      ["claude", "s1", "先"],
+      ["claude", "s2", ""],
+      ["codex", "s1", ""],
+      ["claude", "s3", ""],
+    ]);
   });
 });

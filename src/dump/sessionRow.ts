@@ -25,10 +25,15 @@ export function sessionRow(session: SessionSummary): SessionRow {
   };
 }
 
-// 語を入れていれば、その語が記録に出てくるセッションに絞って聞く。月（YYYY-MM）を選んでいれば、その月に始めたものに絞る
-export function recentSessionsUrl(query: string, month = ""): string {
+// 語を入れていれば、その語が記録に出てくるセッションに絞って聞く。月（YYYY-MM）を選んでいれば、その月に始めたものに絞る。
+// 続きを読むときは、前の応答の nextBefore を before に付ける
+export function recentSessionsUrl(query: string, month = "", before = ""): string {
   const word = query.trim();
-  const search = [word && `query=${encodeURIComponent(word)}`, month && `month=${encodeURIComponent(month)}`]
+  const search = [
+    word && `query=${encodeURIComponent(word)}`,
+    month && `month=${encodeURIComponent(month)}`,
+    before && `before=${encodeURIComponent(before)}`,
+  ]
     .filter(Boolean)
     .join("&");
   return search ? `/api/sessions/recent?${search}` : "/api/sessions/recent";
@@ -43,4 +48,11 @@ export function keepMonth(month: string, months: string[]): string {
 export function monthLabel(month: string): string {
   const [year, mon] = month.split("-");
   return `${year}年${Number(mon)}月に始めた`;
+}
+
+// 続きを今の一覧の後ろに足す。同じセッション（agent と sessionId が同じ）は、先に出ている方を残す
+export function appendSessions(current: SessionSummary[], more: SessionSummary[]): SessionSummary[] {
+  const key = (s: SessionSummary) => `${s.agent}:${s.sessionId}`;
+  const seen = new Set(current.map(key));
+  return [...current, ...more.filter((s) => !seen.has(key(s)) && seen.add(key(s)))];
 }

@@ -791,9 +791,12 @@ textarea {
 
 .dump-sessions {
   max-height: 40vh;
+  overflow-y: auto;
+}
+
+.dump-sessions ul {
   margin: 0;
   padding: 0;
-  overflow-y: auto;
   list-style: none;
 }
 
@@ -802,6 +805,11 @@ textarea {
   flex-direction: column;
   gap: 2px;
   font-size: 12px;
+}
+
+.dump-sessions .dump-more {
+  align-items: center;
+  color: var(--text-muted);
 }
 
 .dump-prompt {

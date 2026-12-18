@@ -3,7 +3,14 @@ import { createPortal } from "react-dom";
 import { AgentIcon } from "./AgentIcon";
 import { moveSelection } from "./moveSelection";
 import { SessionPreviewDialog } from "./SessionPreviewDialog";
-import { keepMonth, monthLabel, recentSessionsUrl, type SessionSummary, sessionRow } from "./sessionRow";
+import {
+  appendSessions,
+  keepMonth,
+  monthLabel,
+  recentSessionsUrl,
+  type SessionSummary,
+  sessionRow,
+} from "./sessionRow";
 
 type Props = {
   // 開いているフォルダ。開いていなければ slop dump できない
@@ -21,6 +28,10 @@ export function SlopDump({ folder, onDumped }: Props) {
   // セッションを始めた月の一覧。取り直している間は、前の一覧を出しておく
   const [months, setMonths] = useState<string[]>([]);
   const [sessions, setSessions] = useState<SessionSummary[] | null>(null);
+  // 続きを読むときに before に渡す日時。続きがなければ null
+  const [nextBefore, setNextBefore] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState<string | null>(null);
   const [chosen, setChosen] = useState<SessionSummary | null>(null);
   // 選んだセッションの会話をプレビューで見ているか。閉じても選んだ状態は残す
   const [previewing, setPreviewing] = useState(false);
@@ -31,7 +42,11 @@ export function SlopDump({ folder, onDumped }: Props) {
   const latestRequest = useRef(0);
   // 押したすぐあとにもう一度押されても、二重に作らない（state の反映を待たずに止める）
   const dumping = useRef(false);
+  // 続きを読み込んでいる間に、もう一度終わりまで来ても重ねて読まない（state の反映を待たずに止める）
+  const loadingMoreNow = useRef(false);
   const list = useRef<HTMLUListElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const moreButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     setDir(folder ?? "");
@@ -41,20 +56,84 @@ export function SlopDump({ folder, onDumped }: Props) {
     if (!open) {
       return;
     }
+    // 語か月を変えたら、一覧を最初から取り直す。前の条件の続きの返事が遅れて届いても足さない
     const request = ++latestRequest.current;
     setSessions(null);
+    setNextBefore(null);
+    setMoreError(null);
+    setLoadingMore(false);
+    loadingMoreNow.current = false;
     void fetch(recentSessionsUrl(query, month))
       .then((res) => res.json())
-      .then((body: { sessions: SessionSummary[]; months: string[] }) => {
+      .then((body: { sessions: SessionSummary[]; months: string[]; nextBefore: string | null }) => {
         if (request !== latestRequest.current) {
           return;
         }
         setSessions(body.sessions);
+        setNextBefore(body.nextBefore);
         setMonths(body.months);
         // 語を変えて、選んでいた月が一覧から消えたら「すべての月」に戻す（一覧は取り直しになる）
         setMonth((current) => keepMonth(current, body.months));
       });
   }, [open, query, month]);
+
+  // 続きを読み込み、いまの一覧の後ろに足す。選んだセッション・プレビュー・スクロールの位置は変えない
+  function loadMore() {
+    if (!nextBefore || loadingMoreNow.current) {
+      return;
+    }
+    const request = latestRequest.current;
+    loadingMoreNow.current = true;
+    setLoadingMore(true);
+    setMoreError(null);
+    void fetch(recentSessionsUrl(query, month, nextBefore))
+      .then((res) => {
+        if (!res.ok) {
+          throw new Error(String(res.status));
+        }
+        return res.json();
+      })
+      .then((body: { sessions: SessionSummary[]; nextBefore: string | null }) => {
+        if (request !== latestRequest.current) {
+          return;
+        }
+        setSessions((current) => appendSessions(current ?? [], body.sessions));
+        // 残りが全部一覧に出せない記録だと、空の応答が返る。そのときは続きなしとして扱う
+        setNextBefore(body.sessions.length > 0 ? body.nextBefore : null);
+      })
+      .catch(() => {
+        if (request === latestRequest.current) {
+          setMoreError("続きを読み込めませんでした。「さらに読み込む」でやり直せます");
+        }
+      })
+      .finally(() => {
+        if (request === latestRequest.current) {
+          loadingMoreNow.current = false;
+          setLoadingMore(false);
+        }
+      });
+  }
+
+  // 一覧をスクロールして「さらに読み込む」が見えたら、押さなくても続きを読み込む。
+  // 足したあとも見えたままなら、観察をやり直したときにもう一度読み込む
+  const loadMoreLatest = useRef(loadMore);
+  loadMoreLatest.current = loadMore;
+  useEffect(() => {
+    const target = moreButton.current;
+    if (!target || !nextBefore || !sessions) {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          loadMoreLatest.current();
+        }
+      },
+      { root: scroller.current },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [nextBefore, sessions]);
 
   const isChosen = (s: SessionSummary) => chosen?.agent === s.agent && chosen.sessionId === s.sessionId;
 
@@ -69,6 +148,10 @@ export function SlopDump({ folder, onDumped }: Props) {
       return;
     }
     const next = moveSelection(sessions.findIndex(isChosen), sessions.length, e.key);
+    // 下のキーで最後の 1 件まで来たら、続きを読み込む
+    if (e.key === "ArrowDown" && next === sessions.length - 1) {
+      loadMore();
+    }
     const session = next === null ? undefined : sessions[next];
     if (next === null || !session) {
       return;
@@ -150,29 +233,44 @@ export function SlopDump({ folder, onDumped }: Props) {
           ) : sessions.length === 0 ? (
             <p className="hint">セッションが見つかりませんでした</p>
           ) : (
-            <ul className="dump-sessions" ref={list}>
-              {sessions.map((s) => {
-                const row = sessionRow(s);
-                return (
-                  <li key={`${s.agent}:${s.sessionId}`}>
-                    <button
-                      type="button"
-                      className={isChosen(s) ? "active" : ""}
-                      onClick={() => choose(s)}
-                      disabled={pending}
-                      title={`${s.cwd}\n${s.sessionId}`}
-                    >
-                      <span className="dump-agent">
-                        <AgentIcon agent={s.agent} />
-                        {row.agent} · {row.folder}
-                      </span>
-                      <span className="dump-prompt">{row.prompt}</span>
-                      <span className="hint">{row.time}</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+            <div className="dump-sessions" ref={scroller}>
+              {/* 上下のキーは ul の子を数えるので、「さらに読み込む」は ul の外に置く */}
+              <ul ref={list}>
+                {sessions.map((s) => {
+                  const row = sessionRow(s);
+                  return (
+                    <li key={`${s.agent}:${s.sessionId}`}>
+                      <button
+                        type="button"
+                        className={isChosen(s) ? "active" : ""}
+                        onClick={() => choose(s)}
+                        disabled={pending}
+                        title={`${s.cwd}\n${s.sessionId}`}
+                      >
+                        <span className="dump-agent">
+                          <AgentIcon agent={s.agent} />
+                          {row.agent} · {row.folder}
+                        </span>
+                        <span className="dump-prompt">{row.prompt}</span>
+                        <span className="hint">{row.time}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {nextBefore && (
+                <button
+                  type="button"
+                  className="dump-more"
+                  ref={moreButton}
+                  onClick={loadMore}
+                  disabled={loadingMore || pending}
+                >
+                  {loadingMore ? "続きを読み込んでいます…" : "さらに読み込む"}
+                </button>
+              )}
+              {moreError && <p className="error">{moreError}</p>}
+            </div>
           )}
           <label className="dump-dir">
             <span className="hint">dump 先（開いているフォルダかその下）</span>
