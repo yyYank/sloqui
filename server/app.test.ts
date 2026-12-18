@@ -447,6 +447,39 @@ describe("app の slop dump", () => {
     expect(await readdir(work)).toEqual(["notes"]);
   });
 
+  // 確かめてもらったあとは、代わりのフォルダを作ってそこで動かす。続きの会話も同じフォルダで動かせるよう、保存する cwd も変える。
+  // 元をたどれるよう、ファイルの先頭には元の cwd を残す
+  it("cwd が無いセッションは、確認済みなら代わりのフォルダで動かし、そのフォルダを保存する", async () => {
+    await rm(repo, { recursive: true });
+    const orphanCwd = join(home, "data", "orphan-cwd");
+    const { calls, sloppers } = recordingSlopper();
+    const app = await openedApp(sloppers);
+    const path = join(work, dumpName);
+
+    const res = await dump(app, { agent: "claude", sessionId: "s1", dir: "~/work", runInOrphanCwd: true });
+    // 書かれたファイルを一覧に読み込んでから、選んであるセッションを取る
+    await app.request("/api/folder");
+    const sessions = await (await app.request(`/api/sessions?path=${encodeURIComponent(path)}`)).json();
+
+    expect(await res.json()).toEqual({ path });
+    expect(calls[0]?.session).toEqual({ sessionId: "s1", cwd: orphanCwd });
+    expect((await stat(orphanCwd)).isDirectory()).toBe(true);
+    expect(sessions.linked).toEqual({ agent: "claude", sessionId: "s1", cwd: orphanCwd, forkedSessionId: "forked-1" });
+    expect(await readFile(path, "utf8")).toBe(
+      `> slop dump：claude のセッション s1（cwd: ${repo}）から 2026-12-18 09:05 に作成\n\n# 引き継ぎ\n`,
+    );
+  });
+
+  // 代わりのフォルダを使うのは cwd が消えているときだけ
+  it("cwd があるセッションは、確認済みと送られても元の cwd で動かす", async () => {
+    const { calls, sloppers } = recordingSlopper();
+    const app = await openedApp(sloppers);
+
+    await dump(app, { agent: "claude", sessionId: "s1", dir: "~/work", runInOrphanCwd: true });
+
+    expect(calls[0]?.session).toEqual({ sessionId: "s1", cwd: repo });
+  });
+
   // 設定で決めた環境変数を足して CLI を動かす（どのガードを外すかはユーザーのフックが決める）
   it("設定の環境変数を足して slop dump する", async () => {
     const { calls, sloppers } = recordingSlopper();

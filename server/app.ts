@@ -1,4 +1,4 @@
-import { readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { basename, isAbsolute, join, relative, resolve } from "node:path";
 import { Hono } from "hono";
 import { csrf } from "hono/csrf";
@@ -227,7 +227,12 @@ export function createApp(deps: AppDeps) {
   // 過去のセッションに引き継ぎの文書（slop dump）を書いてもらい、md として保存する。
   // どのセッション・cwd で動かすかは画面から受け取らず、記録から見つけたセッションの中から取る
   app.post("/api/dump", async (c) => {
-    const body = await c.req.json<{ agent?: unknown; sessionId?: unknown; dir?: unknown }>();
+    const body = await c.req.json<{
+      agent?: unknown;
+      sessionId?: unknown;
+      dir?: unknown;
+      runInOrphanCwd?: unknown;
+    }>();
     const dir = await dumpDir(body.dir);
     if (!dir) {
       return c.json({ error: "dump 先は、開いているフォルダかその下のフォルダにしてください" }, 400);
@@ -245,12 +250,14 @@ export function createApp(deps: AppDeps) {
       (s) => s.isDirectory(),
       () => false,
     );
-    if (!cwdExists) {
+    if (!cwdExists && body.runInOrphanCwd !== true) {
       return c.json(
         { error: `セッションを動かしていたフォルダがありません: ${source.cwd}`, confirmCwd: deps.orphanCwd },
         409,
       );
     }
+    // 代わりのフォルダを使うのは、cwd が消えているときだけ
+    const cwd = cwdExists ? source.cwd : deps.orphanCwd;
     const at = deps.now?.() ?? new Date();
     const path = join(dir, dumpFileName(source.agent, source.sessionId, at));
     // 先に確かめて、上書きになるときは CLI を動かさない
@@ -272,9 +279,12 @@ export function createApp(deps: AppDeps) {
       ...(Object.keys(env).length > 0 && { env }),
     };
     try {
+      if (!cwdExists) {
+        await mkdir(cwd, { recursive: true });
+      }
       // 元の作業セッションには書き込まないよう、fork して頼む
       const { reply, sessionId: forkedSessionId } = await deps.sloppers[source.agent].ask(
-        { sessionId: source.sessionId, cwd: source.cwd },
+        { sessionId: source.sessionId, cwd },
         writesFile ? dumpFilePrompt(path) : DUMP_PROMPT,
         ...(Object.keys(options).length > 0 ? [options] : []),
       );
@@ -288,11 +298,11 @@ export function createApp(deps: AppDeps) {
       } else if (!(await saveDump(path, dumpDocument(source, at, reply)))) {
         return c.json({ error: `同じ名前のファイルがあります: ${basename(path)}` }, 409);
       }
-      // 続きの会話は、slop dump を書いた文脈が残る fork 先でする
+      // 続きの会話は、slop dump を書いた文脈が残る fork 先でする。動かすフォルダも、いま動かしたフォルダにする
       await deps.sessionStore.set(path, {
         agent: source.agent,
         sessionId: source.sessionId,
-        cwd: source.cwd,
+        cwd,
         forkedSessionId,
       });
       return c.json({ path });
