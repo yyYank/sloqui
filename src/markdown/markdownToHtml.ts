@@ -28,6 +28,8 @@ table { border-collapse: collapse; }
 th, td { border: 1px solid var(--line); padding: 4px 10px; }
 blockquote { margin: 0; padding-left: 12px; border-left: 4px solid var(--line); }
 img { max-width: 100%; }
+html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--fg) 18%, transparent) transparent; }
+html:hover { scrollbar-color: color-mix(in srgb, var(--fg) 38%, transparent) transparent; }
 `;
 
 // AI が書いた Markdown は外から来た文章なので、HTML にしたら必ず消毒してから iframe に渡す
