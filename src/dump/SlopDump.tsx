@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { AgentIcon } from "./AgentIcon";
 import { moveSelection } from "./moveSelection";
 import { SessionPreviewDialog } from "./SessionPreviewDialog";
-import { recentSessionsUrl, type SessionSummary, sessionRow } from "./sessionRow";
+import { keepMonth, monthLabel, recentSessionsUrl, type SessionSummary, sessionRow } from "./sessionRow";
 
 type Props = {
   // 開いているフォルダ。開いていなければ slop dump できない
@@ -16,6 +16,10 @@ type Props = {
 export function SlopDump({ folder, onDumped }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  // 選んだ月（YYYY-MM）。空は「すべての月」
+  const [month, setMonth] = useState("");
+  // セッションを始めた月の一覧。取り直している間は、前の一覧を出しておく
+  const [months, setMonths] = useState<string[]>([]);
   const [sessions, setSessions] = useState<SessionSummary[] | null>(null);
   const [chosen, setChosen] = useState<SessionSummary | null>(null);
   // 選んだセッションの会話をプレビューで見ているか。閉じても選んだ状態は残す
@@ -39,14 +43,18 @@ export function SlopDump({ folder, onDumped }: Props) {
     }
     const request = ++latestRequest.current;
     setSessions(null);
-    void fetch(recentSessionsUrl(query))
+    void fetch(recentSessionsUrl(query, month))
       .then((res) => res.json())
-      .then((body: { sessions: SessionSummary[] }) => {
-        if (request === latestRequest.current) {
-          setSessions(body.sessions);
+      .then((body: { sessions: SessionSummary[]; months: string[] }) => {
+        if (request !== latestRequest.current) {
+          return;
         }
+        setSessions(body.sessions);
+        setMonths(body.months);
+        // 語を変えて、選んでいた月が一覧から消えたら「すべての月」に戻す（一覧は取り直しになる）
+        setMonth((current) => keepMonth(current, body.months));
       });
-  }, [open, query]);
+  }, [open, query, month]);
 
   const isChosen = (s: SessionSummary) => chosen?.agent === s.agent && chosen.sessionId === s.sessionId;
 
@@ -123,6 +131,20 @@ export function SlopDump({ folder, onDumped }: Props) {
             onChange={(e) => setQuery(e.target.value)}
             disabled={pending}
           />
+          <select
+            className="dump-month"
+            aria-label="始めた月で絞り込む"
+            value={month}
+            onChange={(e) => setMonth(e.target.value)}
+            disabled={pending}
+          >
+            <option value="">すべての月</option>
+            {months.map((m) => (
+              <option key={m} value={m}>
+                {monthLabel(m)}
+              </option>
+            ))}
+          </select>
           {sessions === null ? (
             <p className="hint">セッションを探しています…</p>
           ) : sessions.length === 0 ? (

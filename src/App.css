@@ -778,7 +778,8 @@ textarea {
   border-radius: var(--radius-sm);
 }
 
-.dump-panel input {
+.dump-panel input,
+.dump-panel select {
   width: 100%;
   padding: 4px 8px;
   border: 1px solid var(--border);
