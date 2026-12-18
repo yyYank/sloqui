@@ -741,3 +741,60 @@ textarea {
   color: var(--accent);
   outline: none;
 }
+
+/* 過去のセッションから slop dump する入口 */
+.file-list .dump-toggle {
+  margin-bottom: 8px;
+  color: var(--accent);
+  font-size: 12px;
+}
+
+.file-list .dump-toggle:disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.dump-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.dump-panel input {
+  width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.dump-sessions {
+  max-height: 40vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.dump-sessions button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.dump-prompt {
+  color: var(--text-muted);
+}
+
+.dump-dir {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}

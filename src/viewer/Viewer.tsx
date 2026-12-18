@@ -6,6 +6,7 @@ import { type Comment, CommentPanel, type PickedLine } from "../prompt/CommentPa
 import { commentsFor } from "../prompt/commentsFor";
 import { fromSaved, type SavedComment, toSaved } from "../prompt/savedComments";
 import { CopyButton } from "../clipboard/CopyButton";
+import { SlopDump } from "../dump/SlopDump";
 import { initialPath } from "./initialPath";
 import { initialQuery, viewerUrl } from "./viewerUrl";
 import { Panes } from "./Panes";
@@ -96,11 +97,11 @@ export function Viewer() {
     );
   }
 
-  async function show(res: Response) {
+  async function show(res: Response): Promise<Doc[]> {
     const body: FolderResponse = await res.json();
     if (!res.ok) {
       setError(body.error ?? "フォルダを読めませんでした");
-      return;
+      return [];
     }
     setError(null);
     setFolder(body.folder);
@@ -112,6 +113,7 @@ export function Viewer() {
     setComments(saved.comments.map(fromSaved));
     nextCommentId.current = Math.max(0, ...saved.comments.map((c) => c.id)) + 1;
     commentsLoaded.current = true;
+    return loaded;
   }
 
   // 選んでいる文書と検索の条件を URL に残し、読み込み直しても同じ表示に戻す。
@@ -155,11 +157,21 @@ export function Viewer() {
     });
   }
 
+  // できた slop dump は一覧に出ていないので、読み直してから選ぶ（選んだ文書は URL にも残る）
+  async function showDumped(path: string) {
+    const loaded = await show(await fetch("/api/folder"));
+    const dumped = loaded.find((doc) => doc.absolutePath === path);
+    if (dumped) {
+      setSelectedPath(dumped.path);
+    }
+  }
+
   return (
     <Panes
       left={
         <nav className="file-list">
           <FolderInput folder={folder} onSubmit={openFolder} />
+          <SlopDump folder={folder} onDumped={showDumped} />
           {docs.length > 0 && (
             <a className="analysis-link" href="/analysis" target="_blank" rel="noopener">
               <ChartNetwork size={14} />
